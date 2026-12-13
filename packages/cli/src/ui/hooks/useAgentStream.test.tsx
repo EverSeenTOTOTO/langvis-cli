@@ -230,6 +230,45 @@ describe('useAgentStream', () => {
     expect(result.current.streamingState).toBe(StreamingState.Responding);
   });
 
+  it('custom 非终态信号(context_compacted / upstream_retry) → 各一行 INFO,不改变流状态', async () => {
+    const { result } = await renderHookWithProviders(() =>
+      useAgentStream({
+        agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
+        addItem: mockAddItem,
+        onCancelSubmit: mockOnCancelSubmit,
+        isShellFocused: false,
+      }),
+    );
+    const eventHandler = vi.mocked(mockLegacyAgentProtocol.subscribe).mock
+      .calls[0][0];
+
+    act(() => {
+      eventHandler({
+        type: 'custom',
+        kind: 'context_compacted',
+        id: '1',
+        timestamp: '',
+        streamId: 'job_1',
+        data: { scope: 'conversation', beforeTokens: 42000, afterTokens: 9000 },
+      });
+      eventHandler({
+        type: 'custom',
+        kind: 'upstream_retry',
+        id: '2',
+        timestamp: '',
+        streamId: 'job_1',
+        data: { attempt: 1, max: 3, code: 'server', delayMs: 1000 },
+      });
+    });
+
+    expect(mockAddItem).toHaveBeenCalledTimes(2);
+    expect(mockAddItem.mock.calls.map(([item]) => item)).toEqual([
+      { type: MessageType.INFO, text: '🗜 上下文已压缩 42k→9k' },
+      { type: MessageType.INFO, text: '⚠ upstream server — retrying 1/3…' },
+    ]);
+    expect(result.current.streamingState).toBe(StreamingState.Idle);
+  });
+
   it('custom resync → 在途渲染清零、历史清空后按快照重画、回到 Idle', async () => {
     const mockClearItems = vi.fn();
     const mockRefreshStatic = vi.fn();

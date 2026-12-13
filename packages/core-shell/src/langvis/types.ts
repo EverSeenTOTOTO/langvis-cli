@@ -31,7 +31,22 @@ export type RunEvent =
   | { type: 'interrupted'; reason: string }
   | { type: 'error'; error: string; code?: string }
   | { type: 'audio'; filePath: string; voice?: string }
-  | { type: 'loop_usage'; used: number; total: number };
+  | { type: 'loop_usage'; used: number; total: number }
+  /** 上游瞬时失败的透明重试信号（非终态）：这次请求尚无产出，传输层正退避重发。 */
+  | {
+      type: 'upstream_retry';
+      attempt: number;
+      max: number;
+      code: string;
+      delayMs: number;
+    }
+  /** 视图刚被一条 summary 行替换（历史太大 / 本轮太长）；历史不受影响。 */
+  | {
+      type: 'context_compacted';
+      scope: 'conversation' | 'turn';
+      beforeTokens: number;
+      afterTokens: number;
+    };
 
 /** seq = 事件在作业流上的位置（单调）；客户端回传最后处理到的一条作续传游标。 */
 export type EnrichedEvent = RunEvent & {

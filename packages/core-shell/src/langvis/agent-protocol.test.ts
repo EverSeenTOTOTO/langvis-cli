@@ -192,6 +192,44 @@ describe('LangvisSession —— 帧翻译与续传', () => {
     ]);
   });
 
+  it('非终态信号(透明重试 / 上下文压缩) → custom 事件原样透出,不触发 agent_end', async () => {
+    const { events, conn } = await connectedSetup();
+    conn.write(
+      runEvents([
+        {
+          type: 'upstream_retry',
+          attempt: 1,
+          max: 3,
+          code: 'server',
+          delayMs: 1000,
+        },
+        {
+          type: 'context_compacted',
+          scope: 'conversation',
+          beforeTokens: 42000,
+          afterTokens: 9000,
+        },
+      ]),
+    );
+    await flush();
+    expect(events.slice(1)).toMatchObject([
+      {
+        type: 'custom',
+        kind: 'upstream_retry',
+        data: { attempt: 1, max: 3, code: 'server', delayMs: 1000 },
+      },
+      {
+        type: 'custom',
+        kind: 'context_compacted',
+        data: {
+          scope: 'conversation',
+          beforeTokens: 42000,
+          afterTokens: 9000,
+        },
+      },
+    ]);
+  });
+
   it('resync:快照先落到 UI,其后到达的在途回放压后重放', async () => {
     const { session, events, conn, backend } = await connectedSetup();
     let resolveSnapshot!: (v: { messages: LangvisMessage[] }) => void;

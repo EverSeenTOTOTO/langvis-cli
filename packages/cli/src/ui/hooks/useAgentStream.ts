@@ -73,6 +73,10 @@ export interface PendingElicitation {
   event: AgentEvent<'elicitation_request'>;
 }
 
+/** token 数的短写：42000 → 42k，9500 → 9.5k。 */
+const kTokens = (tokens: number) =>
+  tokens >= 1000 ? `${Math.round(tokens / 100) / 10}k` : `${tokens}`;
+
 /**
  * useAgentStream implements the interactive agent loop using an AgentProtocol.
  * It is completely agnostic to the specific agent implementation.
@@ -492,6 +496,36 @@ export const useAgentStream = ({
               {
                 type: MessageType.INFO,
                 text: `⏳ queued: ${event.data['content'].slice(0, 80)}`,
+              },
+              Date.now(),
+            );
+          }
+          // 上游瞬时失败的透明重试：非终态，退避后重发——停顿可见，不至于像卡死
+          if (
+            event.kind === 'upstream_retry' &&
+            typeof event.data?.['attempt'] === 'number'
+          ) {
+            flushPendingText();
+            const { attempt, max, code } = event.data;
+            addItem(
+              {
+                type: MessageType.INFO,
+                text: `⚠ upstream ${String(code)} — retrying ${attempt}/${String(max)}…`,
+              },
+              Date.now(),
+            );
+          }
+          // 上下文越过阈值、一条 summary 行已落日志：模型此刻看到的变小了，历史不受影响
+          if (
+            event.kind === 'context_compacted' &&
+            typeof event.data?.['beforeTokens'] === 'number' &&
+            typeof event.data?.['afterTokens'] === 'number'
+          ) {
+            flushPendingText();
+            addItem(
+              {
+                type: MessageType.INFO,
+                text: `🗜 上下文已压缩 ${kTokens(event.data['beforeTokens'])}→${kTokens(event.data['afterTokens'])}`,
               },
               Date.now(),
             );

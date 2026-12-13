@@ -755,6 +755,37 @@ export class LangvisSession {
           },
         ];
 
+      case 'upstream_retry':
+        return [
+          {
+            ...base,
+            id: id(),
+            type: 'custom',
+            kind: 'upstream_retry',
+            data: {
+              attempt: ev.attempt,
+              max: ev.max,
+              code: ev.code,
+              delayMs: ev.delayMs,
+            },
+          },
+        ];
+
+      case 'context_compacted':
+        return [
+          {
+            ...base,
+            id: id(),
+            type: 'custom',
+            kind: 'context_compacted',
+            data: {
+              scope: ev.scope,
+              beforeTokens: ev.beforeTokens,
+              afterTokens: ev.afterTokens,
+            },
+          },
+        ];
+
       default:
         return [];
     }
