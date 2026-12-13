@@ -9,6 +9,7 @@ import {
   coreEvents,
   getLangvisConversationId,
   langvisClient,
+  langvisMessagesToItems,
 } from '@google/gemini-cli-core';
 import {
   type CommandContext,
@@ -31,13 +32,18 @@ async function rewindAndReplay(
   const result = await langvisClient.rewind(conversationId, turn.messageId);
   // 服务端已截断——重拉剩余历史重放，被回退的消息回填输入区
   const { messages } = await langvisClient.getMessages(conversationId);
-  const items: HistoryItem[] = messages
-    .filter((m) => m.content.trim())
-    .map((m, index) => ({
+  const items: HistoryItem[] = langvisMessagesToItems(messages).map(
+    (item, index) => ({
       id: index + 1,
-      type: m.role === 'user' ? MessageType.USER : MessageType.GEMINI,
-      text: m.content,
-    }));
+      type:
+        item.type === 'user'
+          ? MessageType.USER
+          : item.type === 'gemini'
+            ? MessageType.GEMINI
+            : MessageType.INFO,
+      text: item.text,
+    }),
+  );
   context.ui.loadHistory(items, original ?? turn.userPreview);
   coreEvents.emitFeedback(
     'info',

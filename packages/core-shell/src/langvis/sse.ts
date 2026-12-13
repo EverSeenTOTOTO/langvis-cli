@@ -8,8 +8,7 @@
 // 移植自 langvis 主仓 SSEClientTransport.connectFetch（Node 无 EventSource）。
 
 import { debugLogger } from '../utils/debugLogger.js';
-import type { LangvisClient } from './client.js';
-import type { StreamFrame } from './types.js';
+import type { StreamCursor, StreamFrame } from './types.js';
 
 export interface LangvisSSEHandlers {
   onFrame: (frame: StreamFrame) => void;
@@ -17,21 +16,40 @@ export interface LangvisSSEHandlers {
   onOpen: () => void;
   /** 流断开（网络错误/服务端关闭）。 */
   onClose: (err?: Error) => void;
+  /** 服务端主动回收空闲连接（idle_close）：连接已结束，不重连。 */
+  onIdleClose?: () => void;
+}
+
+/** SSE 只依赖"带会话 cookie 的裸 fetch"——收窄成接口，测试可注入。 */
+export interface LangvisAuthFetcher {
+  authedFetch(path: string, init?: RequestInit): Promise<Response>;
+}
+
+/** 激活端点：带游标则从其后续传（不丢不重），不带则从头回放在途作业。 */
+export function activateUrl(
+  conversationId: string,
+  since?: StreamCursor,
+): string {
+  const base = `/api/chat/activate/${encodeURIComponent(conversationId)}`;
+  if (!since) return base;
+  return `${base}?sinceJob=${encodeURIComponent(since.jobId)}&sinceSeq=${encodeURIComponent(since.seq)}`;
 }
 
 const CONNECT_TIMEOUT_MS = 30_000;
 const RECONNECT_DELAY_MS = 5_000;
 
-/** 单 conversation 的长连 SSE。 断线自动指数重连（5s→60s 封顶），重连后由服务端补发滞留增量。 */
+/** 单 conversation 的长连 SSE。 断线自动指数重连（5s→60s 封顶），重连带游标由服务端补发其后增量。 */
 export class LangvisSSE {
   private reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   private closed = false;
   private reconnectAttempt = 0;
 
   constructor(
-    private readonly client: LangvisClient,
+    private readonly client: LangvisAuthFetcher,
     private readonly conversationId: string,
     private readonly handlers: LangvisSSEHandlers,
+    /** 每次建连现取游标（重连用最新进度）。 */
+    private readonly getSince?: () => StreamCursor | undefined,
   ) {}
 
   get isClosed(): boolean {
@@ -62,7 +80,7 @@ export class LangvisSSE {
       let resp: Response;
       try {
         resp = await this.client.authedFetch(
-          `/api/chat/activate/${this.conversationId}`,
+          activateUrl(this.conversationId, this.getSince?.()),
           {
             headers: { accept: 'text/event-stream' },
             signal: timeoutController.signal,
@@ -77,7 +95,7 @@ export class LangvisSSE {
       this.reconnectAttempt = 0;
       this.reader = resp.body.getReader();
       await this.pump();
-      // 流正常结束也按断线处理（服务端 session_replaced 或关停）
+      // 流正常结束也按断线处理（服务端关停/连接被掐）
       if (!this.closed) this.scheduleReconnect();
     } catch (e) {
       if (this.closed) return;
@@ -111,13 +129,16 @@ export class LangvisSSE {
           debugLogger.warn('langvis sse frame parse failed');
           continue;
         }
-        if (frame.type === 'connected' && !connected) {
-          connected = true;
-          this.handlers.onOpen();
-        } else if (frame.type === 'session_replaced') {
-          this.handlers.onFrame(frame);
+        // connected 只用于建连信号（重连不重复 onOpen），不下发给帧处理器
+        if (frame.type === 'connected') {
+          if (!connected) {
+            connected = true;
+            this.handlers.onOpen();
+          }
+        } else if (frame.type === 'idle_close') {
+          // 服务端回收空闲连接：正常收尾，不重连（由会话层转轮询）
+          this.handlers.onIdleClose?.();
           this.stop();
-          this.handlers.onClose(new Error('session_replaced'));
           return;
         } else {
           this.handlers.onFrame(frame);
@@ -136,4 +157,3 @@ export class LangvisSSE {
     setTimeout(() => void this.connect(), delay);
   }
 }
-

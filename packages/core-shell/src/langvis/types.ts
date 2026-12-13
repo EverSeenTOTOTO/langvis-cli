@@ -27,24 +27,62 @@ export type RunEvent =
     }
   | { type: 'final' }
   | { type: 'cancelled'; reason: string }
+  /** 基础设施中断（上游断流/实例挂掉）：终态，可 /retry。 */
+  | { type: 'interrupted'; reason: string }
   | { type: 'error'; error: string; code?: string }
   | { type: 'audio'; filePath: string; voice?: string }
-  | { type: 'loop_usage'; used: number; total: number }
-  | { type: 'hook'; hookId: string; summary: string; data?: unknown };
+  | { type: 'loop_usage'; used: number; total: number };
 
-export type EnrichedEvent = RunEvent & { runId: string; at: number };
+/** seq = 事件在作业流上的位置（单调）；客户端回传最后处理到的一条作续传游标。 */
+export type EnrichedEvent = RunEvent & {
+  runId: string;
+  at: number;
+  seq?: string;
+};
+
+export type LangvisJobStatus =
+  | 'pending'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'interrupted'
+  | 'cancelled';
+
+export interface LangvisJob {
+  jobId: string;
+  turnId: string;
+  status: LangvisJobStatus;
+  attempt: number;
+  owner: string | null;
+}
+
+/** 续传游标：已处理到该作业流的 seq（含）；重连回传，服务端从其后补发。 */
+export interface StreamCursor {
+  jobId: string;
+  seq: string;
+}
 
 export type StreamFrame =
   | { type: 'connected' }
-  | { type: 'session_replaced' }
+  | {
+      type: 'job';
+      jobId: string;
+      turnId: string;
+      status: LangvisJobStatus;
+      attempt: number;
+      reason?: string;
+    }
   | {
       type: 'run_events';
       messageId: string;
       runId: string;
       events: EnrichedEvent[];
     }
-  | { type: 'run_view'; messageId: string; runId: string; [k: string]: unknown }
   | { type: 'queued'; content: string; assistantMessageId: string }
+  /** 游标失效（流被裁剪/过期）：以消息快照为准重画，在途作业随后从头回放。 */
+  | { type: 'resync'; reason: string }
+  /** 服务端回收空闲连接：不再自动重连，转低频轮询；有作业或要发消息时再挂流。 */
+  | { type: 'idle_close' }
   | { type: 'conversation_usage'; used: number; total: number }
   | { type: 'loop_usage'; runId: string; used: number; total: number };
 
@@ -65,6 +103,10 @@ export interface LangvisMessage {
   role: string;
   content: string;
   createdAt: string;
+  /** assistant 气泡：attempt 终态；user 气泡：仅在 turn 在途（pending/running）时带。 */
+  status?: string;
+  /** assistant 气泡由半截文本构成（生成被中断/失败/取消）。 */
+  partial?: boolean;
 }
 
 export interface LangvisSkill {

@@ -204,4 +204,119 @@ describe('useAgentStream', () => {
     expect(mockLegacyAgentProtocol.abort).toHaveBeenCalled();
     expect(mockOnCancelSubmit).toHaveBeenCalledWith(false, true);
   });
+  it('custom job(在途作业) → Responding', async () => {
+    const { result } = await renderHookWithProviders(() =>
+      useAgentStream({
+        agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
+        addItem: mockAddItem,
+        onCancelSubmit: mockOnCancelSubmit,
+        isShellFocused: false,
+      }),
+    );
+    const eventHandler = vi.mocked(mockLegacyAgentProtocol.subscribe).mock
+      .calls[0][0];
+    expect(result.current.streamingState).toBe(StreamingState.Idle);
+
+    act(() => {
+      eventHandler({
+        type: 'custom',
+        kind: 'job',
+        id: '1',
+        timestamp: '',
+        streamId: 'job_1',
+        data: { jobId: 'job_1', status: 'running', attempt: 1 },
+      });
+    });
+    expect(result.current.streamingState).toBe(StreamingState.Responding);
+  });
+
+  it('custom resync → 在途渲染清零、历史清空后按快照重画、回到 Idle', async () => {
+    const mockClearItems = vi.fn();
+    const mockRefreshStatic = vi.fn();
+    const { result } = await renderHookWithProviders(() =>
+      useAgentStream({
+        agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
+        addItem: mockAddItem,
+        clearItems: mockClearItems,
+        refreshStatic: mockRefreshStatic,
+        onCancelSubmit: mockOnCancelSubmit,
+        isShellFocused: false,
+      }),
+    );
+    const eventHandler = vi.mocked(mockLegacyAgentProtocol.subscribe).mock
+      .calls[0][0];
+
+    // 重画前有在途正文（尚未落入历史）
+    act(() => {
+      eventHandler({
+        type: 'agent_start',
+        id: '1',
+        timestamp: '',
+        streamId: 'evt_1',
+      });
+      eventHandler({
+        type: 'message',
+        role: 'agent',
+        content: [{ type: 'text', text: 'stale half' }],
+        id: '2',
+        timestamp: '',
+        streamId: 'evt_1',
+      });
+    });
+    expect(result.current.streamingState).toBe(StreamingState.Responding);
+    expect(result.current.pendingHistoryItems.length).toBeGreaterThan(0);
+
+    act(() => {
+      eventHandler({
+        type: 'custom',
+        kind: 'resync',
+        id: '3',
+        timestamp: '',
+        streamId: 'session',
+        data: {
+          reason: 'stream trimmed below cursor',
+          messages: [
+            {
+              id: 'evt_1',
+              role: 'user',
+              content: 'q1',
+              createdAt: '2026-12-12T00:00:00.000Z',
+            },
+            {
+              id: 'evt_2',
+              role: 'assistant',
+              content: 'full answer',
+              createdAt: '2026-12-12T00:00:01.000Z',
+              status: 'completed',
+            },
+          ],
+        },
+      });
+    });
+
+    expect(mockClearItems).toHaveBeenCalledTimes(1);
+    // 快照按服务端时间戳、以 isResuming 身份落入历史（不重复写会话记录）
+    expect(mockAddItem).toHaveBeenCalledWith(
+      expect.objectContaining({ type: MessageType.USER, text: 'q1' }),
+      Date.parse('2026-12-12T00:00:00.000Z'),
+      true,
+    );
+    expect(mockAddItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: MessageType.GEMINI,
+        text: 'full answer',
+      }),
+      Date.parse('2026-12-12T00:00:01.000Z'),
+      true,
+    );
+    expect(mockRefreshStatic).toHaveBeenCalledTimes(1);
+    expect(result.current.streamingState).toBe(StreamingState.Idle);
+    // 失效前的在途正文被丢弃
+    expect(result.current.pendingHistoryItems).toEqual([]);
+    expect(
+      mockAddItem.mock.calls.some((c) =>
+        (c[0] as { text?: string }).text?.includes('stale half'),
+      ),
+    ).toBe(false);
+  });
 });

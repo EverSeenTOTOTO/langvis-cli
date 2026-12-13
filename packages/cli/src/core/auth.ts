@@ -17,6 +17,7 @@ import {
   fetchAndCacheLangvisSkills,
   setLangvisConversationRecord,
   LangvisNotLoggedInError,
+  langvisMessagesToRecord,
   type ResumedSessionData,
 } from '@google/gemini-cli-core';
 
@@ -136,12 +137,7 @@ export async function initializeLangvis(settings?: LoadedSettings): Promise<{
         projectHash: '',
         startTime: conversation.createdAt,
         lastUpdated: conversation.createdAt,
-        messages: messages.map((m) => ({
-          type: m.role === 'user' ? ('user' as const) : ('gemini' as const),
-          content: [{ text: m.content }],
-          id: m.id,
-          timestamp: m.createdAt,
-        })),
+        messages: langvisMessagesToRecord(messages),
       },
     };
   }

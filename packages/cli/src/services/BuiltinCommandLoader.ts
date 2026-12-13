@@ -27,6 +27,7 @@ import { shortcutsCommand } from '../ui/commands/shortcutsCommand.js';
 import { modelCommand } from '../ui/commands/modelCommand.js';
 import { quitCommand } from '../ui/commands/quitCommand.js';
 import { rewindCommand } from '../ui/commands/rewindCommand.js';
+import { retryCommand } from '../ui/commands/retryCommand.js';
 import { resumeCommand } from '../ui/commands/resumeCommand.js';
 import { themeCommand } from '../ui/commands/themeCommand.js';
 import { skillsCommand } from '../ui/commands/skillsCommand.js';
@@ -102,6 +103,7 @@ export class BuiltinCommandLoader implements ICommandLoader {
       modelCommand,
       quitCommand,
       rewindCommand,
+      retryCommand,
       {
         ...resumeCommand,
         subCommands: addDebugToChatResumeSubCommands(resumeCommand.subCommands),

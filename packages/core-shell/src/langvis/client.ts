@@ -13,11 +13,23 @@ import { GEMINI_DIR, homedir } from '../utils/paths.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import type {
   LangvisConversation,
+  LangvisJob,
+  LangvisJobStatus,
   LangvisMessage,
   LangvisModel,
   LangvisSkill,
   LangvisTurn,
 } from './types.js';
+
+const isJobStatus = (value: unknown): value is LangvisJobStatus =>
+  [
+    'pending',
+    'running',
+    'completed',
+    'failed',
+    'interrupted',
+    'cancelled',
+  ].some((status) => status === value);
 
 const serverBase = (
   process.env['LANGVIS_SERVER_URL'] ?? 'http://localhost:3000'
@@ -217,7 +229,16 @@ export class LangvisClient {
           `langvis: unexpected message shape: ${JSON.stringify(m).slice(0, 200)}`,
         );
       }
-      messages.push({ id, role, content, createdAt });
+      messages.push({
+        id,
+        role,
+        content,
+        createdAt,
+        ...(typeof rec?.['status'] === 'string'
+          ? { status: rec['status'] }
+          : {}),
+        ...(rec?.['partial'] === true ? { partial: true } : {}),
+      });
     }
     return { messages };
   }
@@ -279,14 +300,62 @@ export class LangvisClient {
 
   // ── chat ──
 
-  /** 发消息启动 run，返回 assistant messageId（即事件流 streamId）。 */
+  /** 发消息 = 给会话入队一个 turn（前一个还在跑则排队），返回 turn 锚 messageId（即事件流 streamId）。
+   *  clientRequestId 是幂等键：同一键只入队一次（网络失败重发同键不会重复）。 */
   async startChat(
     conversationId: string,
     content: string,
-  ): Promise<{ success: boolean; messageId: string }> {
+    clientRequestId?: string,
+  ): Promise<{ success: boolean; messageId: string; jobId: string }> {
     return this.request(`/api/chat/start/${conversationId}`, {
       method: 'POST',
-      body: JSON.stringify({ conversationId, role: 'user', content }),
+      body: JSON.stringify({
+        conversationId,
+        role: 'user',
+        content,
+        ...(clientRequestId ? { clientRequestId } : {}),
+      }),
+    });
+  }
+
+  /** 会话当前的活跃作业（排队中/在跑）；没有 → null。 */
+  async getActiveJob(conversationId: string): Promise<LangvisJob | null> {
+    const resp = await this.request<{ job?: unknown } | null>(
+      `/api/chat/session/${conversationId}`,
+    );
+    const job = asRecord(resp?.job);
+    const { jobId, turnId, attempt, status, owner } = {
+      jobId: job?.['jobId'],
+      turnId: job?.['turnId'],
+      attempt: job?.['attempt'],
+      status: job?.['status'],
+      owner: job?.['owner'],
+    };
+    if (
+      typeof jobId !== 'string' ||
+      typeof turnId !== 'string' ||
+      typeof attempt !== 'number' ||
+      !isJobStatus(status)
+    ) {
+      return null;
+    }
+    return {
+      jobId,
+      turnId,
+      status,
+      attempt,
+      owner: typeof owner === 'string' ? owner : null,
+    };
+  }
+
+  /** 重试已终态（中断/失败/取消）的 turn：服务端开新 attempt，产出经事件流回来。 */
+  async retry(
+    conversationId: string,
+    turnId: string,
+  ): Promise<{ success: boolean; jobId: string; attempt: number }> {
+    return this.request(`/api/chat/retry/${conversationId}/${turnId}`, {
+      method: 'POST',
+      body: JSON.stringify({}),
     });
   }
 

@@ -27,6 +27,8 @@ import {
   type Part,
   playLangvisAudio,
   langvisBaseUrl,
+  isLangvisMessageArray,
+  langvisMessagesToItems,
 } from '@google/gemini-cli-core';
 import type { PartListUnion } from '@google/genai';
 import type {
@@ -61,6 +63,9 @@ export interface UseAgentStreamOptions {
   handleSlashCommand?: (
     query: string,
   ) => Promise<SlashCommandProcessorResult | false>;
+  /** resync 重画用：清空历史 + 物理清屏重挂 Static（缺省则只追加，不清屏）。 */
+  clearItems?: () => void;
+  refreshStatic?: () => void;
 }
 
 /** 后端 elicitation（AskUser）的待答事实——事件整体保留（提交需 _meta.runId）。 */
@@ -80,6 +85,8 @@ export const useAgentStream = ({
   isShellFocused,
   logger,
   handleSlashCommand,
+  clearItems,
+  refreshStatic,
 }: UseAgentStreamOptions) => {
   const [initError] = useState<string | null>(null);
   const [pendingElicitation, setPendingElicitation] =
@@ -159,6 +166,30 @@ export const useAgentStream = ({
     }
     thoughtBufferRef.current = '';
   }, [addItem, pendingHistoryItemRef, setPendingHistoryItem]);
+
+  // 服务端游标失效（resync）时用：在途渲染的全部状态清零——快照是唯一事实，
+  // 仍在途的作业随后从头回放，由 agent_start 重新拉起。
+  const resetInFlight = useCallback(() => {
+    setStreamingState(StreamingState.Idle);
+    setPendingHistoryItem(null);
+    setThought(null);
+    setPendingElicitation(null);
+    setTrackedTools([]);
+    setPushedToolCallIds(new Set());
+    setIsFirstToolInGroup(true);
+    setHasEmittedBoxInTurn(false);
+    geminiMessageBufferRef.current = '';
+    thoughtBufferRef.current = '';
+  }, [
+    setPendingHistoryItem,
+    setThought,
+    setPendingElicitation,
+    setTrackedTools,
+    setPushedToolCallIds,
+    setIsFirstToolInGroup,
+    setHasEmittedBoxInTurn,
+    setStreamingState,
+  ]);
 
   const cancelOngoingRequest = useCallback(
     async (clearBuffer: boolean = true) => {
@@ -465,6 +496,38 @@ export const useAgentStream = ({
               Date.now(),
             );
           }
+          // 在途作业（挂流时已在跑/排队中，或排队消息轮到了）→ 进入 Responding；
+          // 正文与工具由随后的 run_events 驱动
+          if (event.kind === 'job') {
+            const status = event.data?.['status'];
+            if (status === 'pending' || status === 'running') {
+              setStreamingState(StreamingState.Responding);
+            }
+          }
+          // 服务端游标失效：消息快照为准——在途渲染清零、整段历史重画；
+          // 仍有在途作业的话其流随后从头回放（agent_start 把状态拉回 Responding）
+          if (event.kind === 'resync') {
+            resetInFlight();
+            const raw = event.data?.['messages'];
+            const messages = isLangvisMessageArray(raw) ? raw : [];
+            clearItems?.();
+            for (const item of langvisMessagesToItems(messages)) {
+              addItem(
+                {
+                  type:
+                    item.type === 'user'
+                      ? MessageType.USER
+                      : item.type === 'gemini'
+                        ? MessageType.GEMINI
+                        : MessageType.INFO,
+                  text: item.text,
+                },
+                Date.parse(item.timestamp ?? '') || Date.now(),
+                true,
+              );
+            }
+            refreshStatic?.();
+          }
           // langvis TTS：PTY 宿主场景打可点击链接，本地手跑走系统播放器
           if (event.kind === 'audio') {
             const data = event.data as
@@ -517,6 +580,9 @@ export const useAgentStream = ({
       setStreamingState,
       setThought,
       setLastOutputTime,
+      resetInFlight,
+      clearItems,
+      refreshStatic,
     ],
   );
 

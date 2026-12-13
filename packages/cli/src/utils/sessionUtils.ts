@@ -14,6 +14,7 @@ import {
   type MessageRecord,
   loadConversationRecord,
   langvisClient,
+  langvisMessagesToRecord,
 } from '@google/gemini-cli-core';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
@@ -550,12 +551,7 @@ export class SessionSelector {
         projectHash: '',
         startTime: conversation.createdAt,
         lastUpdated: conversation.createdAt,
-        messages: messages.map((m) => ({
-          type: m.role === 'user' ? 'user' : 'gemini',
-          content: [{ text: m.content }],
-          id: m.id,
-          timestamp: m.createdAt,
-        })) as ConversationRecord['messages'],
+        messages: langvisMessagesToRecord(messages),
       };
       const displayInfo = `Session ${sessionInfo.index}: ${sessionInfo.firstUserMessage} (${sessionInfo.messageCount} messages, ${formatRelativeTime(sessionInfo.lastUpdated)})`;
 

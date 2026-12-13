@@ -1164,6 +1164,8 @@ Logging in with Google... Restarting langvis CLI to continue.
         config,
         agent: streamAgent,
         addItem: historyManager.addItem,
+        clearItems: historyManager.clearItems,
+        refreshStatic,
         onCancelSubmit,
         isShellFocused: embeddedShellFocused,
         logger,

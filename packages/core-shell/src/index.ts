@@ -243,6 +243,7 @@ export {
 export { LangvisClient, LangvisNotLoggedInError } from './langvis/client.js';
 export type {
   LangvisConversation,
+  LangvisJob,
   LangvisMessage,
   LangvisSkill,
   LangvisModel,
@@ -251,6 +252,11 @@ export type {
   EnrichedEvent as LangvisEnrichedEvent,
   StreamFrame as LangvisStreamFrame,
 } from './langvis/types.js';
+export {
+  isLangvisMessageArray,
+  langvisMessagesToItems,
+  langvisMessagesToRecord,
+} from './langvis/messages.js';
 export {
   fetchAndCacheLangvisModels,
   fetchAndCacheLangvisSkills,

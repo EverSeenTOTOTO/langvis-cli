@@ -17,8 +17,44 @@ import type {
 } from '../agent/types.js';
 import { LangvisClient } from './client.js';
 import { getLangvisConversationRecord } from './models.js';
-import { LangvisSSE } from './sse.js';
-import type { EnrichedEvent, StreamFrame } from './types.js';
+import { LangvisSSE, type LangvisSSEHandlers } from './sse.js';
+import type {
+  EnrichedEvent,
+  LangvisConversation,
+  LangvisJob,
+  LangvisMessage,
+  StreamCursor,
+  StreamFrame,
+} from './types.js';
+
+const TERMINAL_EVENTS = new Set(['final', 'cancelled', 'error', 'interrupted']);
+/** 空闲轮询节律：服务端回收了连接之后，按此间隔查"有没有在途作业"。 */
+const IDLE_POLL_MS = 20_000;
+
+/** 会话需要的后端面——收窄成接口，测试注入假实现（LangvisClient 结构上满足）。 */
+export interface LangvisSessionBackend {
+  authedFetch(path: string, init?: RequestInit): Promise<Response>;
+  getMessages(conversationId: string): Promise<{ messages: LangvisMessage[] }>;
+  startChat(
+    conversationId: string,
+    content: string,
+    clientRequestId?: string,
+  ): Promise<{ success: boolean; messageId: string; jobId: string }>;
+  cancel(conversationId: string): Promise<void>;
+  submitHumanInput(runId: string, data: Record<string, unknown>): Promise<void>;
+  updateConversation(conversation: LangvisConversation): Promise<void>;
+  getActiveJob(conversationId: string): Promise<LangvisJob | null>;
+}
+
+/** SSE 长连的最小面（测试用假实现直接驱动帧）。 */
+export interface LangvisSSELike {
+  start(): void;
+  stop(): void;
+}
+
+export type LangvisSSEFactory = (
+  handlers: LangvisSSEHandlers,
+) => LangvisSSELike;
 
 export const langvisClient = new LangvisClient();
 
@@ -45,13 +81,29 @@ export function getLangvisConversationId(): string | undefined {
 
 type Listener = (event: AgentEvent) => void;
 
-class LangvisSession {
+export class LangvisSession {
   private readonly listeners = new Set<Listener>();
   private readonly trajectory: AgentEvent[] = [];
-  private sse: LangvisSSE | undefined;
+  private sse: LangvisSSELike | undefined;
   private eventSeq = 0;
   private disposed = false;
-  private readyPromise: Promise<void> | undefined;
+  private opened = false;
+  /** 首次 connected 的就绪承诺；首连失败即作废，下次 ensureStarted 重新等（SSE 自身仍在退避重连）。 */
+  private ready:
+    | {
+        promise: Promise<void>;
+        resolve: () => void;
+        reject: (err: Error) => void;
+      }
+    | undefined;
+  /** 续传游标：最近一条已下发事件在作业流上的位置；重连回传，服务端从其后补发。 */
+  private cursor: StreamCursor | undefined;
+  /** 快照重画期间到达的帧先攒着——快照必须先于在途回放落到 UI。 */
+  private paused = false;
+  private readonly pausedFrames: StreamFrame[] = [];
+  /** 服务端回收了空闲连接：SSE 已断，靠定时轮询探作业；下次 ensureStarted 重新挂流。 */
+  private idleClosed = false;
+  private idleTimer: ReturnType<typeof setTimeout> | undefined;
   // response_user 不作为工具展示（正文已由 text_chunk 流出）——按 callId 静默其全部事件
   private readonly silencedCalls = new Set<string>();
   // bash 流式输出的尾部窗口（callId → 最近输出），tool_update 经 progressMessage 喂 UI
@@ -77,21 +129,39 @@ class LangvisSession {
     }
   >();
 
-  constructor(private readonly conversationId: string) {}
+  constructor(
+    private readonly conversationId: string,
+    private readonly client: LangvisSessionBackend = langvisClient,
+    private readonly createSse: LangvisSSEFactory = (handlers) =>
+      new LangvisSSE(
+        this.client,
+        this.conversationId,
+        handlers,
+        () => this.cursor,
+      ),
+  ) {}
 
-  /** 幂等启动；connected 帧到达即 resolve。 */
+  /** 幂等启动；首次 connected 帧到达即 resolve（此后调用直接 resolve）。
+   *  空闲回收过的话在此重新挂流（发消息、或轮询发现作业时都会走到这里）。 */
   ensureStarted(): Promise<void> {
-    if (this.readyPromise) return this.readyPromise;
-    const p = new Promise<void>((resolve, reject) => {
+    if (this.idleClosed) {
+      this.idleClosed = false;
+      clearTimeout(this.idleTimer);
+      this.idleTimer = undefined;
+      this.sse = undefined;
+      this.opened = false;
+      this.ready = undefined;
+    }
+    if (!this.sse) {
       if (!this.conversationId) {
-        reject(new Error('langvis: conversation not bound'));
-        return;
+        return Promise.reject(new Error('langvis: conversation not bound'));
       }
-      let opened = false;
-      this.sse = new LangvisSSE(langvisClient, this.conversationId, {
+      this.opened = false;
+      this.sse = this.createSse({
+        onIdleClose: () => this.beginIdlePolling(),
         onOpen: () => {
-          if (opened) return; // 重连不再重复 initialize
-          opened = true;
+          if (this.opened) return; // 重连不再重复 initialize
+          this.opened = true;
           this.emit({
             id: this.nextId(),
             streamId: 'session',
@@ -101,12 +171,16 @@ class LangvisSession {
             workspace: process.cwd(),
             agentId: 'langvis',
           });
-          resolve();
+          this.ready?.resolve();
+          this.ready = undefined;
         },
         onFrame: (frame) => this.handleFrame(frame),
         onClose: (err) => {
-          if (!opened) {
-            reject(err ?? new Error('langvis sse closed before connect'));
+          if (!this.opened) {
+            this.ready?.reject(
+              err ?? new Error('langvis sse closed before connect'),
+            );
+            this.ready = undefined;
             return;
           }
           if (this.disposed) return;
@@ -122,11 +196,23 @@ class LangvisSession {
         },
       });
       this.sse.start();
+    }
+    if (this.opened) return Promise.resolve();
+    this.ready ??= this.newReady();
+    return this.ready.promise;
+  }
+
+  private newReady(): NonNullable<LangvisSession['ready']> {
+    let resolve!: () => void;
+    let reject!: (err: Error) => void;
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res;
+      reject = rej;
     });
-    // 防 unhandled rejection：订阅早于 send 的场景下 readyPromise 可能无人 await
-    p.catch(() => {});
-    this.readyPromise = p;
-    return p;
+    // 防 unhandled rejection：订阅早于 send 的场景下就绪承诺可能无人 await
+    // （挂在派生承诺上——就绪承诺本身仍要能被拒绝）
+    promise.catch(() => {});
+    return { promise, resolve, reject };
   }
 
   subscribe(cb: Listener): Unsubscribe {
@@ -163,7 +249,7 @@ class LangvisSession {
           debugLogger.warn('elicitation missing runId', e.requestId);
           continue;
         }
-        await langvisClient.submitHumanInput(
+        await this.client.submitHumanInput(
           runId,
           e.action === 'accept' ? e.content : {},
         );
@@ -175,9 +261,11 @@ class LangvisSession {
         .filter((p) => p.type === 'text')
         .map((p) => (p as { text: string }).text)
         .join('\n');
-      const { messageId } = await langvisClient.startChat(
+      // clientRequestId = 本次提交的幂等键：网络层重发同键不会重复入队
+      const { messageId } = await this.client.startChat(
         this.conversationId,
         text,
+        randomUUID(),
       );
       this.maybeRenameConversation(text);
       return { streamId: messageId };
@@ -193,7 +281,7 @@ class LangvisSession {
   async abort(): Promise<void> {
     // 取消是 best-effort：run 已结束/会话已释放时服务器 404 SESSION_NOT_FOUND
     // 正是想要的终态——吞掉防未捕获拒绝击穿 CLI（fire-and-forget 调用方居多）。
-    await langvisClient.cancel(this.conversationId).catch((e: unknown) => {
+    await this.client.cancel(this.conversationId).catch((e: unknown) => {
       debugLogger.warn('langvis cancel failed (best-effort)', e);
     });
   }
@@ -204,7 +292,7 @@ class LangvisSession {
     if (!conversation || conversation.name !== 'New chat') return;
     const name = text.trim().slice(0, 50) || 'New chat';
     conversation.name = name;
-    void langvisClient
+    void this.client
       .updateConversation(conversation)
       .catch((e: unknown) =>
         debugLogger.warn('failed renaming conversation', e),
@@ -213,19 +301,55 @@ class LangvisSession {
 
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.idleTimer);
     this.sse?.stop();
     this.listeners.clear();
   }
 
   // ─── 帧翻译 ───
 
-  private handleFrame(frame: StreamFrame): void {
+  handleFrame(frame: StreamFrame): void {
+    if (this.paused) {
+      this.pausedFrames.push(frame);
+      return;
+    }
     if (frame.type === 'run_events') {
+      // 游标随下发推进：seq 是作业流条目 id（单调），重连时回传；终态已送达即作废
+      // （流只在在途期间有意义——留着旧游标重连只会撞上过期流、触发一次多余的重画）
+      const last = frame.events.at(-1);
+      if (last?.seq !== undefined) {
+        this.cursor = { jobId: frame.runId, seq: last.seq };
+      }
       for (const ev of frame.events) {
         for (const agentEvent of this.translate(ev, frame.messageId)) {
           this.emit(agentEvent);
         }
       }
+      if (frame.events.some((ev) => TERMINAL_EVENTS.has(ev.type))) {
+        this.cursor = undefined;
+      }
+      return;
+    }
+    if (frame.type === 'job') {
+      // 挂上时/新作业开始时告知在途作业（排队中，或在别的实例上跑）——UI 据此进入 Responding
+      this.emit({
+        id: this.nextId(),
+        streamId: frame.jobId,
+        timestamp: new Date().toISOString(),
+        type: 'custom',
+        kind: 'job',
+        data: {
+          jobId: frame.jobId,
+          turnId: frame.turnId,
+          status: frame.status,
+          attempt: frame.attempt,
+          ...(frame.reason ? { reason: frame.reason } : {}),
+        },
+      });
+      return;
+    }
+    if (frame.type === 'resync') {
+      void this.resync(frame.reason);
       return;
     }
     if (frame.type === 'loop_usage') {
@@ -261,7 +385,57 @@ class LangvisSession {
         data: { content: frame.content },
       });
     }
-    // run_view：CLI 是增量消费者，忽略
+  }
+
+  /** 空闲回收后：不再持有长连，低频轮询活跃作业；一旦有作业（或本端要发消息）重新挂流。 */
+  private beginIdlePolling(): void {
+    this.idleClosed = true;
+    this.opened = false;
+    this.scheduleIdlePoll();
+  }
+
+  private scheduleIdlePoll(): void {
+    if (this.disposed || this.idleTimer) return;
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = undefined;
+      void this.pollActiveJob();
+    }, IDLE_POLL_MS);
+    this.idleTimer.unref?.();
+  }
+
+  private async pollActiveJob(): Promise<void> {
+    if (this.disposed || !this.idleClosed) return;
+    try {
+      if (await this.client.getActiveJob(this.conversationId)) {
+        await this.ensureStarted();
+        return;
+      }
+    } catch (e) {
+      debugLogger.warn('langvis idle poll failed', e);
+    }
+    this.scheduleIdlePoll();
+  }
+
+  /** 游标失效（流被裁剪/过期）：拉消息快照交给 UI 重画；其间到达的帧（在途作业从头回放）压后。 */
+  private async resync(reason: string): Promise<void> {
+    this.paused = true;
+    let messages: LangvisMessage[] = [];
+    try {
+      ({ messages } = await this.client.getMessages(this.conversationId));
+    } catch (e) {
+      debugLogger.warn('langvis resync snapshot failed', e);
+    }
+    this.cursor = undefined;
+    this.emit({
+      id: this.nextId(),
+      streamId: 'session',
+      timestamp: new Date().toISOString(),
+      type: 'custom',
+      kind: 'resync',
+      data: { reason, messages },
+    });
+    this.paused = false;
+    for (const f of this.pausedFrames.splice(0)) this.handleFrame(f);
   }
 
   private translate(ev: EnrichedEvent, streamId: string): AgentEvent[] {
@@ -540,10 +714,26 @@ class LangvisSession {
       case 'cancelled':
         return [{ ...base, id: id(), type: 'agent_end', reason: 'aborted' }];
 
+      case 'interrupted':
+        // 基础设施中断是终态：先 agent_end（半截文本随之落定到历史），再补可重试标记——
+        // 顺序反过来标记会排在半截文本上面。
+        return [
+          { ...base, id: id(), type: 'agent_end', reason: 'failed' },
+          {
+            ...base,
+            id: id(),
+            type: 'error',
+            status: 'UNAVAILABLE',
+            message: `Generation interrupted: ${ev.reason} — /retry to retry`,
+            fatal: true,
+          },
+        ];
+
       case 'error':
         // error 即终态（后端 fail 后不补发 final）——必须跟 agent_end，
         // 否则 UI 的 streamingState 吊死在 Thinking
         return [
+          { ...base, id: id(), type: 'agent_end', reason: 'failed' },
           {
             ...base,
             id: id(),
@@ -552,7 +742,6 @@ class LangvisSession {
             message: ev.error,
             fatal: true,
           },
-          { ...base, id: id(), type: 'agent_end', reason: 'failed' },
         ];
 
       case 'audio':
@@ -563,17 +752,6 @@ class LangvisSession {
             type: 'custom',
             kind: 'audio',
             data: { filePath: ev.filePath, voice: ev.voice },
-          },
-        ];
-
-      case 'hook':
-        return [
-          {
-            ...base,
-            id: id(),
-            type: 'custom',
-            kind: 'hook',
-            data: { hookId: ev.hookId, summary: ev.summary, data: ev.data },
           },
         ];
 
@@ -680,7 +858,11 @@ export class LegacyAgentProtocol implements AgentProtocol {
   }
 
   subscribe(callback: (event: AgentEvent) => void): Unsubscribe {
-    return getSession().subscribe(callback);
+    const session = getSession();
+    // 订阅即挂流：启动时若已有在途作业（上次进程留下的、或别的端发起的），
+    // 其增量立刻从头回放——不必等到本进程首次 send。
+    void session.ensureStarted().catch(() => {});
+    return session.subscribe(callback);
   }
 
   abort(): Promise<void> {
