@@ -41,7 +41,13 @@ export interface LangvisSessionBackend {
     clientRequestId?: string,
   ): Promise<{ success: boolean; messageId: string; jobId: string }>;
   cancel(conversationId: string): Promise<void>;
-  submitHumanInput(runId: string, data: Record<string, unknown>): Promise<void>;
+  /** requestId = 表单请求的 id：子 agent 上报的请求靠它把答案送回发起提问的那个子 run。 */
+  submitHumanInput(
+    runId: string,
+    data: Record<string, unknown>,
+    requestId?: string,
+  ): Promise<void>;
+  cancelHumanInput(runId: string, requestId?: string): Promise<void>;
   updateConversation(conversation: LangvisConversation): Promise<void>;
   getActiveJob(conversationId: string): Promise<LangvisJob | null>;
 }
@@ -249,10 +255,12 @@ export class LangvisSession {
           debugLogger.warn('elicitation missing runId', e.requestId);
           continue;
         }
-        await this.client.submitHumanInput(
-          runId,
-          e.action === 'accept' ? e.content : {},
-        );
+        // 放弃表单走取消：服务端把它当"用户拒绝"，而不是一份空答案。
+        if (e.action === 'accept') {
+          await this.client.submitHumanInput(runId, e.content, e.requestId);
+        } else {
+          await this.client.cancelHumanInput(runId, e.requestId);
+        }
       }
       return { streamId: null };
     }

@@ -73,6 +73,7 @@ function setup(
     }),
     cancel: vi.fn().mockResolvedValue(undefined),
     submitHumanInput: vi.fn().mockResolvedValue(undefined),
+    cancelHumanInput: vi.fn().mockResolvedValue(undefined),
     updateConversation: vi.fn().mockResolvedValue(undefined),
     getActiveJob: vi.fn().mockResolvedValue(null),
   };
@@ -369,5 +370,41 @@ describe('LangvisSession —— 帧翻译与续传', () => {
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     );
     expect(streamId).toBe('evt_1');
+  });
+
+  it('表单回复：提交与取消都带 requestId（子 agent 上报的请求靠它回到发起提问的子 run）', async () => {
+    const { session, backend } = await connectedSetup();
+
+    await session.send({
+      elicitations: [
+        {
+          requestId: 'tc_parent#run_child',
+          action: 'accept',
+          content: { confirmed: true },
+          _meta: { runId: 'job_parent' },
+        },
+      ],
+    });
+    expect(backend.submitHumanInput).toHaveBeenCalledWith(
+      'job_parent',
+      { confirmed: true },
+      'tc_parent#run_child',
+    );
+
+    await session.send({
+      elicitations: [
+        {
+          requestId: 'tc_parent#run_child',
+          action: 'cancel',
+          content: {},
+          _meta: { runId: 'job_parent' },
+        },
+      ],
+    });
+    expect(backend.cancelHumanInput).toHaveBeenCalledWith(
+      'job_parent',
+      'tc_parent#run_child',
+    );
+    expect(backend.submitHumanInput).toHaveBeenCalledTimes(1);
   });
 });

@@ -371,18 +371,29 @@ export class LangvisClient {
   async submitHumanInput(
     runId: string,
     data: Record<string, unknown>,
+    requestId?: string,
   ): Promise<void> {
     await this.request(`/api/human-input/${runId}`, {
       method: 'POST',
-      body: JSON.stringify({ runId, data, action: 'submit' }),
+      body: JSON.stringify({
+        runId,
+        data,
+        action: 'submit',
+        ...(requestId && { requestId }),
+      }),
     });
   }
 
-  /** 用户明确放弃表单——等价超时（submitted:false），工具侧按拒绝处理。 */
-  async cancelHumanInput(runId: string): Promise<void> {
+  /** 用户明确放弃表单：服务端按取消处理（工具侧视作拒绝，而不是收到一份空答案）。 */
+  async cancelHumanInput(runId: string, requestId?: string): Promise<void> {
     await this.request(`/api/human-input/${runId}`, {
       method: 'POST',
-      body: JSON.stringify({ runId, action: 'cancel' }),
+      body: JSON.stringify({
+        runId,
+        data: {},
+        action: 'cancel',
+        ...(requestId && { requestId }),
+      }),
     });
   }
 
