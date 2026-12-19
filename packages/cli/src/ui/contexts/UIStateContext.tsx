@@ -27,6 +27,7 @@ import type {
   AgentDefinition,
   FolderDiscoveryResults,
   PolicyUpdateConfirmationRequest,
+  RunUsage,
 } from '@google/gemini-cli-core';
 import { type TransientMessageType } from '../../utils/events.js';
 import type { DOMElement } from 'ink';
@@ -164,7 +165,11 @@ export interface UIState {
   approvalModePending: ApprovalMode | null;
   allowPlanMode: boolean;
   currentModel: string;
-  conversationUsage: { used: number; total: number } | null;
+  conversationUsage: {
+    used: number;
+    total: number;
+    runUsage?: RunUsage | null;
+  } | null;
   contextFileNames: string[];
   errorCount: number;
   availableTerminalHeight: number | undefined;

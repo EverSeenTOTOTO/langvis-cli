@@ -379,7 +379,12 @@ export class LangvisSession {
         timestamp: new Date().toISOString(),
         type: 'custom',
         kind: 'conversation_usage',
-        data: { used: frame.used, total: frame.total },
+        // runUsage 只在终态后那一帧非空；透传给状态行的本轮用量行。
+        data: {
+          used: frame.used,
+          total: frame.total,
+          ...(frame.runUsage && { runUsage: frame.runUsage }),
+        },
       });
     }
     if (frame.type === 'queued') {

@@ -98,8 +98,31 @@ export type StreamFrame =
   | { type: 'resync'; reason: string }
   /** 服务端回收空闲连接：不再自动重连，转低频轮询；有作业或要发消息时再挂流。 */
   | { type: 'idle_close' }
-  | { type: 'conversation_usage'; used: number; total: number }
+  /** runUsage：最近一个作业运行的用量（含子运行）——只有终态后的那一帧非空；连接首帧为 null。 */
+  | {
+      type: 'conversation_usage';
+      used: number;
+      total: number;
+      runUsage?: RunUsage | null;
+    }
   | { type: 'loop_usage'; runId: string; used: number; total: number };
+
+/** 一轮的 token 用量：服务商回报优先，估算兜底（source 标明）。 */
+export interface RunUsage {
+  promptTokens: number;
+  completionTokens: number;
+  cachedTokens: number | null;
+  estPromptTokens: number;
+  estCompletionTokens: number;
+  source: 'provider' | 'estimate' | 'mixed' | 'none';
+}
+
+/** 帧里的 runUsage 是 unknown 到这里才认：带 promptTokens 与 source 的对象才算。 */
+export const isRunUsage = (value: unknown): value is RunUsage =>
+  typeof value === 'object' &&
+  value !== null &&
+  'promptTokens' in value &&
+  'source' in value;
 
 export interface LangvisConversation {
   id: string;

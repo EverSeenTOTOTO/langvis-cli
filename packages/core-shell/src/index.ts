@@ -251,7 +251,9 @@ export type {
   RunEvent as LangvisRunEvent,
   EnrichedEvent as LangvisEnrichedEvent,
   StreamFrame as LangvisStreamFrame,
+  RunUsage,
 } from './langvis/types.js';
+export { isRunUsage } from './langvis/types.js';
 export {
   isLangvisMessageArray,
   langvisMessagesToItems,

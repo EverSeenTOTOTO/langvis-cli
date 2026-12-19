@@ -17,6 +17,7 @@ import { useUIState } from '../contexts/UIStateContext.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { getAllToolCalls } from '../utils/historyUtils.js';
 import { Spinner } from './Spinner.js';
+import { TurnUsageDisplay } from './TurnUsageDisplay.js';
 
 // 紧凑状态行（仿 claude-code statusline）：左对齐单行、│ 分段、超宽截断。
 // 取代上游 Footer/详情行（右对齐散布、条目间大片留白）。
@@ -120,6 +121,16 @@ export const LangvisStatusLine: React.FC = () => {
         </Text>
         <Text color={theme.text.secondary}> {pct}%</Text>
       </Text>,
+    );
+  }
+
+  // 本轮用量：与运行记录同源；终态后的那一帧才带，新一轮开始即退场。
+  if (uiState.conversationUsage?.runUsage) {
+    parts.push(
+      <TurnUsageDisplay
+        key="turn"
+        runUsage={uiState.conversationUsage.runUsage}
+      />,
     );
   }
 

@@ -139,6 +139,34 @@ describe('LangvisSession —— 帧翻译与续传', () => {
     });
   });
 
+  it('conversation_usage 透传本轮用量:终态帧带 runUsage,首帧不带', async () => {
+    const { events, conn } = await connectedSetup();
+    conn.write(frame({ type: 'conversation_usage', used: 3, total: 9 }));
+    conn.write(
+      frame({
+        type: 'conversation_usage',
+        used: 5,
+        total: 9,
+        runUsage: {
+          promptTokens: 48210,
+          completionTokens: 3011,
+          cachedTokens: 21000,
+          estPromptTokens: 50988,
+          estCompletionTokens: 2870,
+          source: 'provider',
+        },
+      }),
+    );
+    await flush();
+    const frames = custom(events, 'conversation_usage').map((e) => e.data);
+    expect(frames[0]).toEqual({ used: 3, total: 9 });
+    expect(frames[1]).toMatchObject({
+      used: 5,
+      total: 9,
+      runUsage: { promptTokens: 48210, source: 'provider' },
+    });
+  });
+
   it('run_events 推进游标;断线重连带 sinceJob/sinceSeq(最后一条已下发的 seq)', async () => {
     const { session, events, conn, backend } = await connectedSetup();
     conn.write(runEvents([{ type: 'start' }]));

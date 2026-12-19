@@ -29,6 +29,8 @@ import {
   langvisFileUrl,
   isLangvisMessageArray,
   langvisMessagesToItems,
+  type RunUsage,
+  isRunUsage,
 } from '@google/gemini-cli-core';
 import type { PartListUnion } from '@google/genai';
 import type {
@@ -104,6 +106,7 @@ export const useAgentStream = ({
   const [conversationUsage, setConversationUsage] = useState<{
     used: number;
     total: number;
+    runUsage?: RunUsage | null;
   } | null>(null);
   const [loopUsage, setLoopUsage] = useState<{
     used: number;
@@ -476,15 +479,25 @@ export const useAgentStream = ({
           setPendingElicitation({ event });
           break;
         case 'custom':
-          if (
-            event.kind === 'conversation_usage' &&
-            typeof event.data?.['used'] === 'number' &&
-            typeof event.data?.['total'] === 'number'
-          ) {
-            setConversationUsage({
-              used: event.data['used'],
-              total: event.data['total'],
-            });
+          {
+            const usageData: Record<string, unknown> = event.data ?? {};
+            const used = usageData['used'];
+            const total = usageData['total'];
+            if (
+              event.kind === 'conversation_usage' &&
+              typeof used === 'number' &&
+              typeof total === 'number'
+            ) {
+              const runUsage = usageData['runUsage'];
+              setConversationUsage((prev) => ({
+                used,
+                total,
+                // 首帧没有 runUsage：不覆盖上一轮的用量，只有发送新消息才清。
+                runUsage: isRunUsage(runUsage)
+                  ? runUsage
+                  : (prev?.runUsage ?? null),
+              }));
+            }
           }
           // steering 排队确认：turn 已持久化、等当前 run 结束自动发起——可见，不再「发出就没下文」
           if (
@@ -704,6 +717,10 @@ export const useAgentStream = ({
       // 服务端 turn 管线 + run 启动共 1-3s，期间黑屏无反馈）。
       // 失败回 Idle；agent_start/agent_end 事件到达后由事件流接管真实状态。
       setStreamingState(StreamingState.Responding);
+      // 新一轮开始：上一轮的用量行退场，直到这一轮终态。
+      setConversationUsage((prev) =>
+        prev?.runUsage ? { ...prev, runUsage: null } : prev,
+      );
       try {
         const { streamId } = await agent.send({
           message: { content: parts },
