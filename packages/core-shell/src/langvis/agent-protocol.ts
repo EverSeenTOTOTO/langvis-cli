@@ -648,7 +648,7 @@ export class LangvisSession {
           this.subagentParent = undefined;
           return [];
         }
-        if (ev.toolName === 'file_edit') {
+        if (ev.toolName === 'edit_file') {
           // diff 渲染：observation 带 old/new → DisplayDiff（渲染器现成）
           const o = asRecordish(ev.output);
           const path = typeof o?.['path'] === 'string' ? o['path'] : undefined;
