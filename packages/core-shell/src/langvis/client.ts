@@ -293,7 +293,6 @@ export class LangvisClient {
         id: conversation.id,
         name: conversation.name,
         config: conversation.config,
-        groupId: conversation.groupId ?? null,
       }),
     });
   }
