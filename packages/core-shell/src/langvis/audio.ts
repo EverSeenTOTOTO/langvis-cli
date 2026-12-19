@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { writeFile, unlink } from 'node:fs/promises';
 import { debugLogger } from '../utils/debugLogger.js';
 import { langvisClient } from './agent-protocol.js';
+import { langvisFileReadPath } from './client.js';
 
 const PLAYERS = ['mpv', 'ffplay', 'paplay', 'aplay', 'afplay'];
 
@@ -32,7 +33,7 @@ export async function playLangvisAudio(filePath: string): Promise<void> {
     debugLogger.warn('langvis audio: no system player found (mpv/ffplay/…)');
     return;
   }
-  const resp = await langvisClient.authedFetch(filePath);
+  const resp = await langvisClient.authedFetch(langvisFileReadPath(filePath));
   if (!resp.ok) {
     debugLogger.warn(`langvis audio: download failed ${resp.status}`);
     return;

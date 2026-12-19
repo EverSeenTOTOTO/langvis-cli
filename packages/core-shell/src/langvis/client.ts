@@ -70,6 +70,16 @@ export function langvisBaseUrl(): string {
   return serverBase;
 }
 
+/** 文件区读取路径（相对服务基址，登录态）：服务端事件里的 filePath 相对文件区根。 */
+export function langvisFileReadPath(filePath: string): string {
+  return `/api/files/play/${filePath.replace(/^\/+/, '')}`;
+}
+
+/** 文件区读取地址（绝对 URL）：服务端要求登录，浏览器打开需带登录态。 */
+export function langvisFileUrl(filePath: string): string {
+  return `${serverBase}${langvisFileReadPath(filePath)}`;
+}
+
 export class LangvisClient {
   private fetchFn: CookieFetchLike | undefined;
 
@@ -434,11 +444,6 @@ export class LangvisClient {
 
   get baseUrl(): string {
     return serverBase;
-  }
-
-  /** UI 侧拼接资源 URL 用（upload 静态路径等）。 */
-  get uploadBase(): string {
-    return `${serverBase}/upload`;
   }
 
   /** 认证态的裸 fetch（SSE 流用——需要拿到 body stream 而非 JSON）。 */

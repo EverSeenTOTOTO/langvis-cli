@@ -26,7 +26,7 @@ import {
   type Logger,
   type Part,
   playLangvisAudio,
-  langvisBaseUrl,
+  langvisFileUrl,
   isLangvisMessageArray,
   langvisMessagesToItems,
 } from '@google/gemini-cli-core';
@@ -569,9 +569,7 @@ export const useAgentStream = ({
               | undefined;
             if (typeof data?.filePath === 'string') {
               if (data.hosted === true) {
-                const base = langvisBaseUrl().replace(/\/+$/, '');
-                const path = data.filePath.replace(/^\/+/, '');
-                const url = `${base}/upload/${path}`;
+                const url = langvisFileUrl(data.filePath);
                 addItem(
                   {
                     type: MessageType.INFO,

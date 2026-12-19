@@ -267,4 +267,8 @@ export {
   getLangvisCurrentModelId,
 } from './langvis/models.js';
 export { playLangvisAudio } from './langvis/audio.js';
-export { langvisBaseUrl } from './langvis/client.js';
+export {
+  langvisBaseUrl,
+  langvisFileReadPath,
+  langvisFileUrl,
+} from './langvis/client.js';
