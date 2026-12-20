@@ -25,6 +25,7 @@ import {
   enableMouseEvents,
   disableLineWrapping,
   enableLineWrapping,
+  shouldDisableLineWrapping,
   shouldEnterAlternateScreen,
   writeToStdout,
   getVersion,
@@ -48,6 +49,7 @@ import { TerminalProvider } from './ui/contexts/TerminalContext.js';
 import { OverflowProvider } from './ui/contexts/OverflowContext.js';
 import { profiler } from './ui/components/DebugProfiler.js';
 import { initializeConsoleStore } from './ui/hooks/useConsoleMessages.js';
+import { terminalCapabilityManager } from './ui/utils/terminalCapabilityManager.js';
 
 export async function startInteractiveUI(
   config: Config,
@@ -165,7 +167,12 @@ export async function startInteractiveUI(
   );
 
   let cleanupLineWrapping: (() => void) | undefined;
-  if (useAlternateBuffer) {
+  if (
+    shouldDisableLineWrapping(
+      useAlternateBuffer,
+      terminalCapabilityManager.areAmbiguousCharactersWide(),
+    )
+  ) {
     disableLineWrapping();
     cleanupLineWrapping = () => enableLineWrapping();
     registerCleanup(cleanupLineWrapping);
