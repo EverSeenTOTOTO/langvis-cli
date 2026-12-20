@@ -4,11 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type {
-  ModelAvailabilityService,
-  ModelHealthStatus,
-  ModelId,
-} from './modelAvailabilityService.js';
+type ModelId = string;
+type ModelHealthStatus = 'terminal' | 'sticky_retry';
 
 /**
  * Whether to prompt the user or fallback silently on a model API failure.
@@ -54,11 +51,3 @@ export interface ModelPolicy {
  * The first model in the chain is the primary model.
  */
 export type ModelPolicyChain = ModelPolicy[];
-
-/**
- * Context required by retry logic to apply availability policies on failure.
- */
-export interface RetryAvailabilityContext {
-  service: ModelAvailabilityService;
-  policy: ModelPolicy;
-}

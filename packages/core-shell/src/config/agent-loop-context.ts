@@ -5,8 +5,6 @@
  */
 
 import type { GeminiClient } from '../core/client.js';
-import type { MessageBus } from '../confirmation-bus/message-bus.js';
-import type { ToolRegistry } from '../tools/tool-registry.js';
 import type { ResourceRegistry } from '../resources/resource-registry.js';
 import type { Config } from './config.js';
 
@@ -24,14 +22,8 @@ export interface AgentLoopContext {
   /** The unique ID for the parent session if this is a subagent. */
   readonly parentSessionId?: string;
 
-  /** The registry of tools available to the agent in this context. */
-  readonly toolRegistry: ToolRegistry;
-
   /** The registry of resources available to the agent in this context. */
   readonly resourceRegistry: ResourceRegistry;
-
-  /** The bus for user confirmations and messages in this context. */
-  readonly messageBus: MessageBus;
 
   /** The client used to communicate with the LLM in this context. */
   readonly geminiClient: GeminiClient;

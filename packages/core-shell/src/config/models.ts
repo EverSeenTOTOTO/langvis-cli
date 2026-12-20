@@ -4,6 +4,26 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+export const DEFAULT_TOKEN_LIMIT = 1_048_576;
+export const GEMMA_4_TOKEN_LIMIT = 256_000;
+
+/** Returns the context window size for a model id (Google model table; unknown → default). */
+export function tokenLimit(model: string): number {
+  switch (model) {
+    case GEMMA_4_31B_IT_MODEL:
+    case GEMMA_4_26B_A4B_IT_MODEL:
+      return GEMMA_4_TOKEN_LIMIT;
+    case PREVIEW_GEMINI_MODEL:
+    case PREVIEW_GEMINI_FLASH_MODEL:
+    case DEFAULT_GEMINI_MODEL:
+    case DEFAULT_GEMINI_FLASH_MODEL:
+    case DEFAULT_GEMINI_FLASH_LITE_MODEL:
+      return 1_048_576;
+    default:
+      return DEFAULT_TOKEN_LIMIT;
+  }
+}
+
 export interface ModelResolutionContext {
   useGemini3_1?: boolean;
   useGemini3_5Flash?: boolean;
@@ -579,3 +599,5 @@ export function isActiveModel(
 export const CCPA_AI_MODEL_MAPPINGS: Record<string, string> = {
   [DEFAULT_GEMINI_3_5_FLASH_MODEL]: SECONDARY_GEMINI_3_5_FLASH_MODEL,
 };
+
+/** Context window size used when a model has no known limit. */

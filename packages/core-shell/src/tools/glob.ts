@@ -4,7 +4,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { glob, escape } from 'glob';
@@ -14,8 +13,6 @@ import {
   Kind,
   type ToolInvocation,
   type ToolResult,
-  type PolicyUpdateOptions,
-  type ToolConfirmationOutcome,
   type ExecuteOptions,
 } from './tools.js';
 import {
@@ -27,11 +24,26 @@ import { type Config } from '../config/config.js';
 import { DEFAULT_FILE_FILTERING_OPTIONS } from '../config/constants.js';
 import { ToolErrorType } from './tool-error.js';
 import { GLOB_TOOL_NAME, GLOB_DISPLAY_NAME } from './tool-names.js';
-import { buildPatternArgsPattern } from '../policy/utils.js';
+
+// 工具声明只剩 @ 路径补全回退自身的参数形状；fork 不向模型声明本地工具。
+const GLOB_DESCRIPTION =
+  'Efficiently finds files matching specific glob patterns.';
+const GLOB_PARAMETERS = {
+  type: 'object',
+  properties: {
+    pattern: {
+      type: 'string',
+      description: 'The glob pattern to match files against.',
+    },
+    path: {
+      type: 'string',
+      description: 'Optional. The directory to search within.',
+    },
+  },
+  required: ['pattern'],
+};
 import { getErrorMessage } from '../utils/errors.js';
 import { debugLogger } from '../utils/debugLogger.js';
-import { GLOB_DEFINITION } from './definitions/coreTools.js';
-import { resolveToolDeclaration } from './definitions/resolver.js';
 
 // Subset of 'Path' interface provided by 'glob' that we can implement for testing
 export interface GlobPath {
@@ -106,11 +118,8 @@ class GlobToolInvocation extends BaseToolInvocation<
   constructor(
     private config: Config,
     params: GlobToolParams,
-    messageBus: MessageBus,
-    _toolName?: string,
-    _toolDisplayName?: string,
   ) {
-    super(params, messageBus, _toolName, _toolDisplayName);
+    super(params);
   }
 
   getDescription(): string {
@@ -124,14 +133,6 @@ class GlobToolInvocation extends BaseToolInvocation<
       description += ` within ${shortenPath(relativePath)}`;
     }
     return description;
-  }
-
-  override getPolicyUpdateOptions(
-    _outcome: ToolConfirmationOutcome,
-  ): PolicyUpdateOptions | undefined {
-    return {
-      argsPattern: buildPatternArgsPattern(this.params.pattern),
-    };
   }
 
   async execute({ abortSignal: signal }: ExecuteOptions): Promise<ToolResult> {
@@ -311,17 +312,13 @@ class GlobToolInvocation extends BaseToolInvocation<
  */
 export class GlobTool extends BaseDeclarativeTool<GlobToolParams, ToolResult> {
   static readonly Name = GLOB_TOOL_NAME;
-  constructor(
-    private config: Config,
-    messageBus: MessageBus,
-  ) {
+  constructor(private config: Config) {
     super(
       GlobTool.Name,
       GLOB_DISPLAY_NAME,
-      GLOB_DEFINITION.base.description!,
+      GLOB_DESCRIPTION,
       Kind.Search,
-      GLOB_DEFINITION.base.parametersJsonSchema,
-      messageBus,
+      GLOB_PARAMETERS,
       true,
       false,
     );
@@ -375,20 +372,7 @@ export class GlobTool extends BaseDeclarativeTool<GlobToolParams, ToolResult> {
 
   protected createInvocation(
     params: GlobToolParams,
-    messageBus: MessageBus,
-    _toolName?: string,
-    _toolDisplayName?: string,
   ): ToolInvocation<GlobToolParams, ToolResult> {
-    return new GlobToolInvocation(
-      this.config,
-      params,
-      messageBus,
-      _toolName,
-      _toolDisplayName,
-    );
-  }
-
-  override getSchema(modelId?: string) {
-    return resolveToolDeclaration(GLOB_DEFINITION, modelId);
+    return new GlobToolInvocation(this.config, params);
   }
 }

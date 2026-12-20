@@ -14,7 +14,6 @@ import {
   resetGeminiMdFilename,
   DEFAULT_CONTEXT_FILENAME,
   ApprovalMode,
-  DEFAULT_GEMINI_EMBEDDING_MODEL,
   DEFAULT_FILE_FILTERING_OPTIONS,
   FileDiscoveryService,
   FatalConfigError,
@@ -24,7 +23,6 @@ import {
   getVersion,
   coreEvents,
   GEMINI_MODEL_ALIAS_AUTO,
-  getAdminErrorMessage,
   isHeadlessMode,
   Config,
   getLangvisModelDefinitions,
@@ -660,7 +658,7 @@ export async function loadCliConfig(
           'YOLO mode is disabled by the "disableYolo" setting.',
         );
       }
-      throw new FatalConfigError(getAdminErrorMessage('YOLO mode'));
+      throw new FatalConfigError('YOLO mode is disabled by the administrator.');
     }
   } else if (approvalMode === ApprovalMode.YOLO) {
     debugLogger.warn(
@@ -739,7 +737,6 @@ export async function loadCliConfig(
     clientName,
     sessionId,
     clientVersion: await getVersion(),
-    embeddingModel: DEFAULT_GEMINI_EMBEDDING_MODEL,
     targetDir: cwd,
     includeDirectoryTree,
     includeDirectories,
@@ -814,7 +811,6 @@ export async function loadCliConfig(
     fakeResponses: argv.fakeResponses,
     fakeResponsesNonStrict: argv.fakeResponsesNonStrict,
     recordResponses: argv.recordResponses,
-    vertexAiRouting: settings.billing?.vertexAi,
     rawOutput: argv.rawOutput,
     acceptRawOutputRisk: argv.acceptRawOutputRisk,
     // langvis：模型集来自后端，恒走动态模型配置（ModelDialog 动态路径）

@@ -12,11 +12,7 @@ import {
   setLangvisConversation,
   setLangvisConversationRecord,
 } from '@google/gemini-cli-core';
-import type {
-  HistoryTurn,
-  Config,
-  ResumedSessionData,
-} from '@google/gemini-cli-core';
+import type { Config, ResumedSessionData } from '@google/gemini-cli-core';
 import {
   convertSessionToHistoryFormats,
   type SessionInfo,
@@ -24,15 +20,10 @@ import {
 
 export { convertSessionToHistoryFormats };
 
-import type { Part } from '@google/genai';
-
 export const useSessionBrowser = (
   config: Config,
   onLoadHistory: (
     uiHistory: HistoryItemWithoutId[],
-    clientHistory: Array<
-      { role: 'user' | 'model'; parts: Part[] } | HistoryTurn
-    >,
     resumedSessionData: ResumedSessionData,
   ) => Promise<void>,
 ) => {
@@ -75,8 +66,7 @@ export const useSessionBrowser = (
           const uiHistory: HistoryItemWithoutId[] = messages
             .filter((m) => m.content.trim().length > 0)
             .map((m) => ({
-              type:
-                m.role === 'user' ? MessageType.USER : MessageType.GEMINI,
+              type: m.role === 'user' ? MessageType.USER : MessageType.GEMINI,
               text: m.content,
             }));
 
@@ -91,7 +81,6 @@ export const useSessionBrowser = (
           setIsSessionBrowserOpen(false);
           await onLoadHistory(
             uiHistory,
-            [],
             // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
             resumedSessionData as unknown as ResumedSessionData,
           );
@@ -106,16 +95,13 @@ export const useSessionBrowser = (
     /**
      * Deletes a session by ID using the ChatRecordingService.
      */
-    handleDeleteSession: useCallback(
-      async (session: SessionInfo) => {
-        try {
-          await langvisClient.deleteConversation(session.id);
-        } catch (error) {
-          coreEvents.emitFeedback('error', 'Error deleting session:', error);
-          throw error;
-        }
-      },
-      [],
-    ),
+    handleDeleteSession: useCallback(async (session: SessionInfo) => {
+      try {
+        await langvisClient.deleteConversation(session.id);
+      } catch (error) {
+        coreEvents.emitFeedback('error', 'Error deleting session:', error);
+        throw error;
+      }
+    }, []),
   };
 };

@@ -11,7 +11,6 @@
 import type { Content, GenerateContentResponse, Tool } from '@google/genai';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import type { ChatCompressionInfo } from './turn.js';
-import type { HistoryTurn } from './agentChatHistory.js';
 import type { ResumedSessionData } from '../services/chatRecordingTypes.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
@@ -28,6 +27,14 @@ function notWiredStream(): AsyncGenerator<never, void, unknown> {
     throw: () => Promise.reject(error),
   };
   return iterator;
+}
+
+/**
+ * A single durable chat history turn (local session files keep this shape).
+ */
+export interface HistoryTurn {
+  readonly id: string;
+  readonly content: Content;
 }
 
 export class GeminiChat {

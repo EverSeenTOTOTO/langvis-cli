@@ -10,7 +10,7 @@ import {
 } from '../../test-utils/render.js';
 import type { LoadedSettings } from '../../config/settings.js';
 import { AppHeader } from './AppHeader.js';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { makeFakeConfig } from '@google/gemini-cli-core';
 import crypto from 'node:crypto';
 import { _clearSessionBannersForTest } from '../hooks/useBanner.js';
@@ -242,29 +242,6 @@ describe('<AppHeader />', () => {
 
     expect(session2.lastFrame()).not.toContain('Tips');
     session2.unmount();
-  });
-
-  it('should render the full logo when logged out', async () => {
-    const mockConfig = makeFakeConfig();
-    vi.spyOn(mockConfig, 'getContentGeneratorConfig').mockReturnValue({
-      authType: undefined,
-    } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
-
-    const { lastFrame, waitUntilReady, unmount } = await renderWithProviders(
-      <AppHeader version="1.0.0" />,
-      {
-        config: mockConfig,
-        uiState: {
-          terminalWidth: 120,
-        },
-      },
-    );
-    await waitUntilReady();
-
-    // Check for block characters from the logo
-    expect(lastFrame()).toContain('██████');
-    expect(lastFrame()).toMatchSnapshot();
-    unmount();
   });
 
   it('should NOT render Tips when ui.hideTips is true', async () => {

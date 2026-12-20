@@ -7,8 +7,6 @@
 import type React from 'react';
 import { useCallback, useContext, useMemo, useState, useEffect } from 'react';
 import { Box, Text } from 'ink';
-import { ModelQuotaDisplay } from './ModelQuotaDisplay.js';
-import { useUIState } from '../contexts/UIStateContext.js';
 import {
   PREVIEW_GEMINI_MODEL,
   PREVIEW_GEMINI_3_1_MODEL,
@@ -21,7 +19,6 @@ import {
   GEMMA_4_31B_IT_MODEL,
   GEMMA_4_26B_A4B_IT_MODEL,
   getDisplayString,
-  AuthType,
   PREVIEW_GEMINI_3_1_CUSTOM_TOOLS_MODEL,
   isProModel,
   getAutoModelDescription,
@@ -31,7 +28,6 @@ import { theme } from '../semantic-colors.js';
 import { Spinner } from './Spinner.js';
 import { DescriptiveRadioButtonSelect } from './shared/DescriptiveRadioButtonSelect.js';
 import { ConfigContext } from '../contexts/ConfigContext.js';
-import { useSettings } from '../contexts/SettingsContext.js';
 
 interface ModelDialogProps {
   onClose: () => void;
@@ -39,8 +35,6 @@ interface ModelDialogProps {
 
 export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
   const config = useContext(ConfigContext);
-  const settings = useSettings();
-  const { terminalWidth } = useUIState();
   const [hasAccessToProModel, setHasAccessToProModel] = useState<boolean>(
     () => !(config?.getProModelNoAccessSync() ?? false),
   );
@@ -67,9 +61,7 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
   const shouldShowPreviewModels = config?.getHasAccessToPreviewModel() ?? false;
   const useGemini31 = config?.getGemini31LaunchedSync?.() ?? false;
   const useGemini3_5Flash = config?.hasGemini35FlashGAAccess?.() ?? false;
-  const selectedAuthType = settings.merged.security.auth.selectedType;
-  const useCustomToolModel =
-    useGemini31 && selectedAuthType === AuthType.USE_GEMINI;
+  const useCustomToolModel = false;
 
   const manualModelSelected = useMemo(() => {
     if (
@@ -392,10 +384,6 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
           <Text color={theme.text.secondary}> (Press Tab to toggle)</Text>
         </Box>
       </Box>
-      <ModelQuotaDisplay
-        buckets={config?.getLastRetrievedQuota()?.buckets}
-        availableWidth={terminalWidth - 2}
-      />
       <Box marginTop={1} flexDirection="column">
         <Text color={theme.text.secondary}>(Press Esc to close)</Text>
       </Box>

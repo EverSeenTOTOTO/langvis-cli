@@ -21,10 +21,7 @@ import {
 } from './atCommandProcessor.js';
 import {
   FileDiscoveryService,
-  GlobTool,
-  ReadManyFilesTool,
   StandardFileSystemService,
-  ToolRegistry,
   COMMON_IGNORE_PATTERNS,
   GEMINI_IGNORE_FILE_NAME,
   ApprovalMode,
@@ -70,14 +67,6 @@ describe('handleAtCommand', () => {
 
     abortController = new AbortController();
 
-    const getToolRegistry = vi.fn();
-
-    const mockMessageBus = {
-      publish: vi.fn(),
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-    } as unknown as core.MessageBus;
-
     const mockWorkspaceContext = {
       isPathWithinWorkspace: (p: string) =>
         p.startsWith(testRootDir) || p.startsWith('/private' + testRootDir),
@@ -85,7 +74,6 @@ describe('handleAtCommand', () => {
     };
 
     mockConfig = {
-      getToolRegistry,
       getTargetDir: () => testRootDir,
       isSandboxed: () => false,
       getExcludeTools: vi.fn(),
@@ -150,14 +138,8 @@ describe('handleAtCommand', () => {
         findResourceByUri: () => undefined,
         getAllResources: () => [],
       }),
-      getMessageBus: () => mockMessageBus,
       getApprovalMode: () => ApprovalMode.DEFAULT,
     } as unknown as Config;
-
-    const registry = new ToolRegistry(mockConfig, mockMessageBus);
-    registry.registerTool(new ReadManyFilesTool(mockConfig, mockMessageBus));
-    registry.registerTool(new GlobTool(mockConfig, mockMessageBus));
-    getToolRegistry.mockReturnValue(registry);
   });
 
   afterEach(async () => {

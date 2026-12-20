@@ -49,7 +49,6 @@ describe('clearCommand', () => {
           config: {
             resetNewSessionState: vi.fn(),
             setSessionId: vi.fn(),
-            getMessageBus: vi.fn().mockReturnValue(undefined),
             injectionService: {
               clear: mockHintClear,
             },

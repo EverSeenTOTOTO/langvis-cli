@@ -13,7 +13,6 @@ import type {
   ResumedSessionData,
   ConversationRecord,
   MessageRecord,
-  HistoryTurn,
 } from '@google/gemini-cli-core';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 import type { HistoryItemWithoutId } from '../types.js';
@@ -74,11 +73,6 @@ describe('useSessionResume', () => {
         { type: 'gemini', text: 'Hi there!' },
       ];
 
-      const clientHistory = [
-        { role: 'user' as const, parts: [{ text: 'Hello' }] },
-        { role: 'model' as const, parts: [{ text: 'Hi there!' }] },
-      ];
-
       const resumedData: ResumedSessionData = {
         conversation: {
           sessionId: 'test-123',
@@ -91,11 +85,7 @@ describe('useSessionResume', () => {
       };
 
       await act(async () => {
-        await result.current.loadHistoryForResume(
-          uiHistory,
-          clientHistory,
-          resumedData,
-        );
+        await result.current.loadHistoryForResume(uiHistory, resumedData);
       });
 
       expect(mockSetQuittingMessages).toHaveBeenCalledWith(null);
@@ -114,10 +104,7 @@ describe('useSessionResume', () => {
         true,
       );
       expect(mockRefreshStatic).toHaveBeenCalledTimes(1);
-      expect(mockGeminiClient.resumeChat).toHaveBeenCalledWith(
-        clientHistory,
-        resumedData,
-      );
+      expect(mockGeminiClient.resumeChat).toHaveBeenCalledWith([], resumedData);
     });
 
     it('should not load history if Gemini client is not initialized', async () => {
@@ -131,9 +118,6 @@ describe('useSessionResume', () => {
       const uiHistory: HistoryItemWithoutId[] = [
         { type: 'user', text: 'Hello' },
       ];
-      const clientHistory = [
-        { role: 'user' as const, parts: [{ text: 'Hello' }] },
-      ];
       const resumedData: ResumedSessionData = {
         conversation: {
           sessionId: 'test-123',
@@ -146,11 +130,7 @@ describe('useSessionResume', () => {
       };
 
       await act(async () => {
-        await result.current.loadHistoryForResume(
-          uiHistory,
-          clientHistory,
-          resumedData,
-        );
+        await result.current.loadHistoryForResume(uiHistory, resumedData);
       });
 
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
@@ -175,7 +155,7 @@ describe('useSessionResume', () => {
       };
 
       await act(async () => {
-        await result.current.loadHistoryForResume([], [], resumedData);
+        await result.current.loadHistoryForResume([], resumedData);
       });
 
       expect(mockHistoryManager.clearItems).toHaveBeenCalled();
@@ -216,7 +196,7 @@ describe('useSessionResume', () => {
       };
 
       await act(async () => {
-        await result.current.loadHistoryForResume([], [], resumedData);
+        await result.current.loadHistoryForResume([], resumedData);
       });
 
       expect(configWithWorkspace.getWorkspaceContext).toHaveBeenCalled();
@@ -256,7 +236,7 @@ describe('useSessionResume', () => {
       };
 
       await act(async () => {
-        await result.current.loadHistoryForResume([], [], resumedData);
+        await result.current.loadHistoryForResume([], resumedData);
       });
 
       expect(mockAddDirectories).not.toHaveBeenCalled();
@@ -489,20 +469,7 @@ describe('useSessionResume', () => {
         expect(mockGeminiClient.resumeChat).toHaveBeenCalled();
       });
 
-      // Check that the client history was called with filtered messages
-      // (slash commands should be filtered out)
-      const clientHistory = mockGeminiClient.resumeChat.mock.calls[0][0];
-
-      // Should only have the non-slash-command message
-      expect(clientHistory).toHaveLength(1);
-      expect(clientHistory.map((h: HistoryTurn) => h.content)).toEqual([
-        {
-          role: 'user',
-          parts: [{ text: 'Regular message' }],
-        },
-      ]);
-
-      // But UI history should have both
+      // UI history has both messages (the server owns the model-side history)
       expect(mockHistoryManager.addItem).toHaveBeenCalledTimes(2);
     });
   });

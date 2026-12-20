@@ -14,6 +14,7 @@ import {
   resolveToRealPath,
   fileExists,
   ReadManyFilesTool,
+  GlobTool,
   REFERENCE_CONTENT_START,
   CoreToolCallStatus,
   resolveAtCommandPath,
@@ -198,8 +199,7 @@ async function resolveFilePaths(
 ): Promise<{ resolvedFiles: ResolvedFile[]; ignoredFiles: IgnoredFile[] }> {
   const fileDiscovery = config.getFileService();
   const respectFileIgnore = config.getFileFilteringOptions();
-  const toolRegistry = config.getToolRegistry();
-  const globTool = toolRegistry.getTool('glob');
+  const globTool = new GlobTool(config);
 
   const resolvedFiles: ResolvedFile[] = [];
   const ignoredFiles: IgnoredFile[] = [];
@@ -283,7 +283,7 @@ async function resolveFilePaths(
             const globResult = await globTool.buildAndExecute(
               {
                 pattern: `**/*${pathName}*`,
-                path: dir,
+                dir_path: dir,
               },
               signal,
             );
@@ -390,10 +390,7 @@ async function readLocalFiles(
     return { parts: [] };
   }
 
-  const readManyFilesTool = new ReadManyFilesTool(
-    config,
-    config.getMessageBus(),
-  );
+  const readManyFilesTool = new ReadManyFilesTool(config);
 
   const pathSpecsToRead = resolvedFiles.map((rf) => {
     if (rf.absolutePath) {

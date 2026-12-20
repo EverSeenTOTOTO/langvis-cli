@@ -105,7 +105,6 @@ describe('Configuration Integration Tests', () => {
         sessionId: 'test-session',
         cwd: '/tmp',
         model: 'test-model',
-        embeddingModel: 'test-embedding-model',
         targetDir: tempDir,
         debugMode: false,
         fileFiltering,
@@ -132,7 +131,6 @@ describe('Configuration Integration Tests', () => {
         sessionId: 'test-session',
         cwd: '/tmp',
         model: 'test-model',
-        embeddingModel: 'test-embedding-model',
         targetDir: tempDir,
         debugMode: false,
         fileFiltering: {
@@ -152,7 +150,6 @@ describe('Configuration Integration Tests', () => {
         sessionId: 'test-session',
         cwd: '/tmp',
         model: 'test-model',
-        embeddingModel: 'test-embedding-model',
         targetDir: tempDir,
         debugMode: false,
         checkpointing: true,

@@ -15,6 +15,11 @@ import type {
  * Converts a PartListUnion into a string.
  * If verbose is true, includes summary representations of non-text parts.
  */
+/** Renders any PartListUnion to its verbose text form. */
+export function partListUnionToString(value: PartListUnion): string {
+  return partToString(value, { verbose: true });
+}
+
 export function partToString(
   value: PartListUnion,
   options?: { verbose?: boolean },

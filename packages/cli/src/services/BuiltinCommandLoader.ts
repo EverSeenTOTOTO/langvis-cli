@@ -11,7 +11,7 @@ import {
   type CommandContext,
 } from '../ui/commands/types.js';
 import type { MessageActionReturn, Config } from '@google/gemini-cli-core';
-import { startupProfiler, getAdminErrorMessage } from '@google/gemini-cli-core';
+import { startupProfiler } from '@google/gemini-cli-core';
 import { clearCommand } from '../ui/commands/clearCommand.js';
 import { commandsCommand } from '../ui/commands/commandsCommand.js';
 import { copyCommand } from '../ui/commands/copyCommand.js';
@@ -72,7 +72,7 @@ export class BuiltinCommandLoader implements ICommandLoader {
                 ): Promise<MessageActionReturn> => ({
                   type: 'message',
                   messageType: 'error',
-                  content: getAdminErrorMessage('Agent skills'),
+                  content: 'Agent skills are disabled by the administrator.',
                 }),
               },
             ]

@@ -10,30 +10,20 @@
 // 真正的会话/模型/工具状态由 langvis 后端持有，本壳不落地。
 
 import type { EventEmitter } from 'node:events';
-import type { GenerateContentParameters } from '@google/genai';
 import { Storage } from './storage.js';
 import { WorkspaceContext } from '../utils/workspaceContext.js';
-import { MessageBus } from '../confirmation-bus/message-bus.js';
 import { ApprovalMode } from '../policy/types.js';
 import { coreEvents } from '../utils/events.js';
 import { GeminiClient } from '../core/client.js';
-import { ToolRegistry } from '../tools/tool-registry.js';
 import { ResourceRegistry } from '../resources/resource-registry.js';
 import { SkillManager } from '../skills/skillManager.js';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
-import { GitService } from '../services/gitService.js';
 import {
   StandardFileSystemService,
   type FileSystemService,
 } from '../services/fileSystemService.js';
 import { InjectionService } from './injectionService.js';
 import { OutputFormat } from '../output/types.js';
-import type {
-  UserTierId,
-  GeminiUserTier,
-  RetrieveUserQuotaResponse,
-} from '../code_assist/types.js';
-import type { Experiments } from '../code_assist/experiments/types.js';
 
 /** 超额策略只是设置面的字段值，计费本身在 langvis 里不存在。 */
 export type OverageStrategy = 'always' | 'never' | 'ask';
@@ -49,17 +39,7 @@ import {
 } from '../services/modelConfigService.js';
 import { FileExclusions } from '../utils/ignorePatterns.js';
 import { getProjectHash } from '../utils/paths.js';
-import type {
-  FallbackModelHandler,
-  ValidationHandler,
-} from '../fallback/types.js';
 import type { AnyDeclarativeTool, AnyToolInvocation } from '../tools/tools.js';
-import type {
-  AuthType,
-  ContentGeneratorConfig,
-  VertexAiRoutingConfig,
-  ContentGenerator,
-} from '../core/contentGenerator.js';
 import {
   getLangvisModelDefinitions,
   getLangvisConversationRecord,
@@ -237,7 +217,6 @@ export interface ConfigParameters {
   sessionId: string;
   clientName?: string;
   clientVersion?: string;
-  embeddingModel?: string;
   targetDir: string;
   debugMode: boolean;
   question?: string;
@@ -302,7 +281,6 @@ export interface ConfigParameters {
   output?: OutputSettings;
   gemmaModelRouter?: GemmaModelRouterSettings;
   adk?: ADKSettings;
-  disableModelRouterForAuth?: AuthType[];
   retryFetchErrors?: boolean;
   maxAttempts?: number;
   enableShellOutputEfficiency?: boolean;
@@ -317,7 +295,6 @@ export interface ConfigParameters {
   acceptRawOutputRisk?: boolean;
   dynamicModelConfiguration?: boolean;
   modelConfigServiceConfig?: ModelConfigServiceConfig;
-  experiments?: Experiments;
   enableEventDrivenScheduler?: boolean;
   skillsSupport?: boolean;
   disabledSkills?: string[];
@@ -349,7 +326,6 @@ export interface ConfigParameters {
   billing?: {
     overageStrategy?: OverageStrategy;
   };
-  vertexAiRouting?: VertexAiRoutingConfig;
   logRagSnippets?: boolean;
 }
 
@@ -431,8 +407,6 @@ export class Config {
   private readonly modelSteering: boolean;
   private readonly disableLLMCorrection: boolean;
   private readonly billing: { overageStrategy: OverageStrategy };
-  private readonly vertexAiRouting: VertexAiRoutingConfig | undefined;
-  private readonly embeddingModel: string;
   private readonly summarizeToolOutput:
     | Record<string, SummarizeToolOutputSettings>
     | undefined;
@@ -441,23 +415,13 @@ export class Config {
 
   private initialized = false;
   private skillManager?: SkillManager;
-  private _toolRegistry?: ToolRegistry;
   private _resourceRegistry?: ResourceRegistry;
-  private _messageBus?: MessageBus;
   private _geminiClient?: GeminiClient;
   private fileSystemService?: FileSystemService;
   private fileDiscoveryService?: FileDiscoveryService;
   private readonly fileExclusions: FileExclusions;
-  private gitService?: GitService;
   private terminalBackground: string | undefined;
   private approvedPlanPath: string | undefined;
-  private latestApiRequest: GenerateContentParameters | undefined;
-  private fallbackModelHandler?: FallbackModelHandler;
-  private validationHandler?: ValidationHandler;
-  private quotaErrorOccurred = false;
-  private contentGeneratorConfig?: ContentGeneratorConfig;
-  private lastRetrievedQuota?: RetrieveUserQuotaResponse;
-  private experiments?: Experiments;
 
   readonly storage: Storage;
   readonly injectionService: InjectionService;
@@ -544,8 +508,6 @@ export class Config {
     this.billing = {
       overageStrategy: params.billing?.overageStrategy ?? 'never',
     };
-    this.vertexAiRouting = params.vertexAiRouting;
-    this.embeddingModel = params.embeddingModel ?? 'text-embedding-004';
     this.summarizeToolOutput = params.summarizeToolOutput;
     this.usageStatisticsEnabled = params.usageStatisticsEnabled ?? false;
     this.onModelChange = params.onModelChange;
@@ -559,7 +521,6 @@ export class Config {
     );
     this.fileExclusions = new FileExclusions(this);
     this.env = params.env;
-    this.experiments = params.experiments;
   }
 
   isInitialized(): boolean {
@@ -588,14 +549,6 @@ export class Config {
     return this._promptId;
   }
 
-  get toolRegistry(): ToolRegistry {
-    if (!this._toolRegistry) {
-      // langvis：工具集在后端；本地给空注册表满足 UI 遍历。
-      this._toolRegistry = new ToolRegistry();
-    }
-    return this._toolRegistry;
-  }
-
   get resourceRegistry(): ResourceRegistry {
     if (!this._resourceRegistry) {
       this._resourceRegistry = new ResourceRegistry();
@@ -603,21 +556,14 @@ export class Config {
     return this._resourceRegistry;
   }
 
-  get messageBus(): MessageBus {
-    if (!this._messageBus) {
-      this._messageBus = new MessageBus(this.debugMode);
-    }
-    return this._messageBus;
-  }
-
-  setMessageBus(bus: MessageBus): void {
-    this._messageBus = bus;
-  }
-
   get geminiClient(): GeminiClient {
     // agent 路径下无本地 client——惰性 GeminiClient 壳（no-op/空返回，legacy 专属方法才抛）
     this._geminiClient ??= new GeminiClient(this);
     return this._geminiClient;
+  }
+
+  getGeminiClient(): GeminiClient {
+    return this.geminiClient;
   }
 
   get clientVersion(): string {
@@ -656,14 +602,6 @@ export class Config {
     return this.terminalBackground;
   }
 
-  getLatestApiRequest(): GenerateContentParameters | undefined {
-    return this.latestApiRequest;
-  }
-
-  setLatestApiRequest(req: GenerateContentParameters): void {
-    this.latestApiRequest = req;
-  }
-
   shouldLoadMemoryFromIncludeDirectories(): boolean {
     return this.loadMemoryFromIncludeDirectories;
   }
@@ -678,14 +616,6 @@ export class Config {
 
   getDiscoveryMaxDirs(): number {
     return this.discoveryMaxDirs;
-  }
-
-  getContentGeneratorConfig(): ContentGeneratorConfig {
-    return this.contentGeneratorConfig ?? {};
-  }
-
-  setContentGeneratorConfig(cfg: ContentGeneratorConfig): void {
-    this.contentGeneratorConfig = cfg;
   }
 
   getModel(): string {
@@ -748,36 +678,12 @@ export class Config {
     this._activeModel = model;
   }
 
-  setFallbackModelHandler(handler: FallbackModelHandler): void {
-    this.fallbackModelHandler = handler;
-  }
-
-  getFallbackModelHandler(): FallbackModelHandler | undefined {
-    return this.fallbackModelHandler;
-  }
-
-  setValidationHandler(handler: ValidationHandler): void {
-    this.validationHandler = handler;
-  }
-
-  getValidationHandler(): ValidationHandler | undefined {
-    return this.validationHandler;
-  }
-
   resetTurn(): void {}
 
   resetBillingTurnState(_overageStrategy?: OverageStrategy): void {}
 
   getMaxSessionTurns(): number {
     return this.maxSessionTurns;
-  }
-
-  setQuotaErrorOccurred(value: boolean): void {
-    this.quotaErrorOccurred = value;
-  }
-
-  getQuotaErrorOccurred(): boolean {
-    return this.quotaErrorOccurred;
   }
 
   setCreditsNotificationShown(_value: boolean): void {}
@@ -787,23 +693,6 @@ export class Config {
   }
 
   setQuota(_remaining?: number, _limit?: number, _resetTime?: string): void {}
-
-  getQuotaRemaining(): number | undefined {
-    const amount = this.lastRetrievedQuota?.buckets?.[0]?.remainingAmount;
-    return amount !== undefined ? Number(amount) : undefined;
-  }
-
-  getQuotaLimit(): number | undefined {
-    return undefined;
-  }
-
-  getQuotaResetTime(): string | undefined {
-    return this.lastRetrievedQuota?.buckets?.[0]?.resetTime;
-  }
-
-  getEmbeddingModel(): string {
-    return this.embeddingModel;
-  }
 
   getTargetDir(): string {
     return this.targetDir;
@@ -825,10 +714,6 @@ export class Config {
 
   getWorkspaceContext(): WorkspaceContext {
     return this.workspaceContext;
-  }
-
-  getToolRegistry(): ToolRegistry {
-    return this.toolRegistry;
   }
 
   getSkillManager(): SkillManager {
@@ -860,25 +745,6 @@ export class Config {
   }
 
   setHasAccessToPreviewModel(_hasAccess: boolean | null): void {}
-
-  async refreshAvailableCredits(): Promise<void> {}
-
-  async refreshUserQuota(): Promise<RetrieveUserQuotaResponse | undefined> {
-    return this.lastRetrievedQuota;
-  }
-
-  async refreshUserQuotaIfStale(): Promise<void> {}
-
-  getLastRetrievedQuota(): RetrieveUserQuotaResponse | undefined {
-    return this.lastRetrievedQuota;
-  }
-
-  getRemainingQuotaForModel(_modelId: string): {
-    remaining: number | undefined;
-    limit: number | undefined;
-  } {
-    return { remaining: undefined, limit: undefined };
-  }
 
   getCoreTools(): string[] | undefined {
     return undefined;
@@ -1042,10 +908,6 @@ export class Config {
 
   setOverageStrategy(strategy: OverageStrategy): void {
     this.billing.overageStrategy = strategy;
-  }
-
-  getGeminiClient(): GeminiClient {
-    return this.geminiClient;
   }
 
   updateSystemInstructionIfInitialized(): void {}
@@ -1274,26 +1136,6 @@ export class Config {
     return undefined;
   }
 
-  async getExperimentsAsync(): Promise<Experiments | undefined> {
-    return this.experiments;
-  }
-
-  getUserTier(): UserTierId | undefined {
-    return undefined;
-  }
-
-  getUserTierName(): string | undefined {
-    return undefined;
-  }
-
-  getUserPaidTier(): GeminiUserTier | undefined {
-    return undefined;
-  }
-
-  getLocalLiteRtLmClient(): undefined {
-    return undefined;
-  }
-
   isSkillsSupportEnabled(): boolean {
     return this.skillsSupport;
   }
@@ -1378,17 +1220,6 @@ export class Config {
       : OutputFormat.TEXT;
   }
 
-  async getGitService(): Promise<GitService> {
-    if (!this.gitService) {
-      this.gitService = new GitService(this.targetDir, this.storage);
-    }
-    return this.gitService;
-  }
-
-  getMessageBus(): MessageBus {
-    return this.messageBus;
-  }
-
   getGemmaModelRouterEnabled(): boolean {
     return this.gemmaModelRouter.enabled ?? false;
   }
@@ -1420,28 +1251,8 @@ export class Config {
     return true;
   }
 
-  async createToolRegistry(): Promise<ToolRegistry> {
-    return this.toolRegistry;
-  }
-
-  getExperiments(): Experiments | undefined {
-    return this.experiments;
-  }
-
-  setExperiments(experiments: Experiments): void {
-    this.experiments = experiments;
-  }
-
   getContextFileName(): string | string[] {
     return this.contextFileName ?? 'GEMINI.md';
-  }
-
-  getVertexAiRouting(): VertexAiRoutingConfig | undefined {
-    return this.vertexAiRouting;
-  }
-
-  getContentGenerator(): ContentGenerator {
-    throw new Error('langvis: content generator is backend-owned');
   }
 
   async getGemini31Launched(): Promise<boolean> {

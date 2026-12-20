@@ -11,7 +11,6 @@ import type {
   ConfirmationRequest,
 } from '../types.js';
 import type {
-  GitService,
   Logger,
   CommandActionReturn,
   AgentLoopContext,
@@ -36,7 +35,6 @@ export interface CommandContext {
     // TODO(abhipatel12): Ensure that config is never null.
     agentContext: AgentLoopContext | null;
     settings: LoadedSettings;
-    git: GitService | undefined;
     logger: Logger;
   };
   // UI state and history management

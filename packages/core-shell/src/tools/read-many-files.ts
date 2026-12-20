@@ -4,15 +4,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
   Kind,
   type ToolInvocation,
   type ToolResult,
-  type PolicyUpdateOptions,
-  type ToolConfirmationOutcome,
   type ReadManyFilesResult,
   type ExecuteOptions,
 } from './tools.js';
@@ -20,7 +17,6 @@ import { getErrorMessage } from '../utils/errors.js';
 import * as fsPromises from 'node:fs/promises';
 import * as path from 'node:path';
 import { glob, escape } from 'glob';
-import { buildParamArgsPattern } from '../policy/utils.js';
 import {
   detectFileType,
   processSingleFileContent,
@@ -36,9 +32,11 @@ import { ToolErrorType } from './tool-error.js';
 import {
   READ_MANY_FILES_TOOL_NAME,
   READ_MANY_FILES_DISPLAY_NAME,
+  READ_MANY_PARAM_INCLUDE,
+  READ_MANY_PARAM_EXCLUDE,
+  READ_MANY_PARAM_RECURSIVE,
+  READ_MANY_PARAM_USE_DEFAULT_EXCLUDES,
 } from './tool-names.js';
-import { READ_MANY_FILES_DEFINITION } from './definitions/coreTools.js';
-import { resolveToolDeclaration } from './definitions/resolver.js';
 
 import { REFERENCE_CONTENT_END } from '../utils/constants.js';
 import {
@@ -117,6 +115,38 @@ function getDefaultExcludes(config?: Config): string[] {
 const DEFAULT_OUTPUT_SEPARATOR_FORMAT = '--- {filePath} ---';
 const DEFAULT_OUTPUT_TERMINATOR = `\n${REFERENCE_CONTENT_END}`;
 
+// 工具声明只剩 @file 读取自身的参数形状；fork 不向模型声明本地工具。
+const READ_MANY_FILES_DESCRIPTION =
+  'Reads content from multiple files specified by glob patterns within a configured target directory.';
+const READ_MANY_FILES_PARAMETERS = {
+  type: 'object',
+  properties: {
+    [READ_MANY_PARAM_INCLUDE]: {
+      type: 'array',
+      items: { type: 'string', minLength: 1 },
+      minItems: 1,
+      description: 'An array of glob patterns or paths.',
+    },
+    [READ_MANY_PARAM_EXCLUDE]: {
+      type: 'array',
+      items: { type: 'string', minLength: 1 },
+      description: 'Optional. Glob patterns for files/directories to exclude.',
+      default: [],
+    },
+    [READ_MANY_PARAM_RECURSIVE]: {
+      type: 'boolean',
+      description: 'Optional. Whether to search recursively.',
+      default: true,
+    },
+    [READ_MANY_PARAM_USE_DEFAULT_EXCLUDES]: {
+      type: 'boolean',
+      description: 'Optional. Whether to apply default exclusion patterns.',
+      default: true,
+    },
+  },
+  required: [READ_MANY_PARAM_INCLUDE],
+};
+
 class ReadManyFilesToolInvocation extends BaseToolInvocation<
   ReadManyFilesParams,
   ToolResult
@@ -124,11 +154,8 @@ class ReadManyFilesToolInvocation extends BaseToolInvocation<
   constructor(
     private readonly config: Config,
     params: ReadManyFilesParams,
-    messageBus: MessageBus,
-    _toolName?: string,
-    _toolDisplayName?: string,
   ) {
-    super(params, messageBus, _toolName, _toolDisplayName);
+    super(params);
   }
 
   getDescription(): string {
@@ -161,14 +188,6 @@ ${finalExclusionPatternsForDescription
       '{filePath}',
       'path/to/file.ext',
     )}".`;
-  }
-
-  override getPolicyUpdateOptions(
-    _outcome: ToolConfirmationOutcome,
-  ): PolicyUpdateOptions | undefined {
-    return {
-      argsPattern: buildParamArgsPattern('include', this.params.include),
-    };
   }
 
   async execute({ abortSignal: signal }: ExecuteOptions): Promise<ToolResult> {
@@ -491,17 +510,13 @@ export class ReadManyFilesTool extends BaseDeclarativeTool<
 > {
   static readonly Name = READ_MANY_FILES_TOOL_NAME;
 
-  constructor(
-    private config: Config,
-    messageBus: MessageBus,
-  ) {
+  constructor(private config: Config) {
     super(
       ReadManyFilesTool.Name,
       READ_MANY_FILES_DISPLAY_NAME,
-      READ_MANY_FILES_DEFINITION.base.description!,
+      READ_MANY_FILES_DESCRIPTION,
       Kind.Read,
-      READ_MANY_FILES_DEFINITION.base.parametersJsonSchema,
-      messageBus,
+      READ_MANY_FILES_PARAMETERS,
       true, // isOutputMarkdown
       false, // canUpdateOutput
     );
@@ -509,20 +524,7 @@ export class ReadManyFilesTool extends BaseDeclarativeTool<
 
   protected createInvocation(
     params: ReadManyFilesParams,
-    messageBus: MessageBus,
-    _toolName?: string,
-    _toolDisplayName?: string,
   ): ToolInvocation<ReadManyFilesParams, ToolResult> {
-    return new ReadManyFilesToolInvocation(
-      this.config,
-      params,
-      messageBus,
-      _toolName,
-      _toolDisplayName,
-    );
-  }
-
-  override getSchema(modelId?: string) {
-    return resolveToolDeclaration(READ_MANY_FILES_DEFINITION, modelId);
+    return new ReadManyFilesToolInvocation(this.config, params);
   }
 }

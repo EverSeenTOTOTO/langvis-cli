@@ -17,10 +17,8 @@ import {
   DEFAULT_GEMINI_FLASH_LITE_MODEL,
   PREVIEW_GEMINI_MODEL,
   PREVIEW_GEMINI_3_1_MODEL,
-  PREVIEW_GEMINI_3_1_CUSTOM_TOOLS_MODEL,
   PREVIEW_GEMINI_FLASH_MODEL,
   PREVIEW_GEMINI_FLASH_LITE_MODEL,
-  AuthType,
 } from '@google/gemini-cli-core';
 import type { Config } from '@google/gemini-cli-core';
 
@@ -59,15 +57,6 @@ describe('<ModelDialog />', () => {
     getProModelNoAccess: () => Promise<boolean>;
     getProModelNoAccessSync: () => boolean;
     getExperimentalGemma: () => boolean;
-    getLastRetrievedQuota: () =>
-      | {
-          buckets: Array<{
-            modelId?: string;
-            remainingFraction?: number;
-            resetTime?: string;
-          }>;
-        }
-      | undefined;
   }
 
   const mockConfig: MockConfig = {
@@ -78,7 +67,6 @@ describe('<ModelDialog />', () => {
     getProModelNoAccess: mockGetProModelNoAccess,
     getProModelNoAccessSync: mockGetProModelNoAccessSync,
     getExperimentalGemma: () => false,
-    getLastRetrievedQuota: () => ({ buckets: [] }),
     getSessionId: () => 'test-session-id',
   };
 
@@ -98,16 +86,9 @@ describe('<ModelDialog />', () => {
   });
 
   const renderComponent = async (
-    configValue = mockConfig as Config,
-    authType = AuthType.LOGIN_WITH_GOOGLE,
+    configValue = mockConfig as unknown as Config,
   ) => {
-    const settings = createMockSettings({
-      security: {
-        auth: {
-          selectedType: authType,
-        },
-      },
-    });
+    const settings = createMockSettings();
 
     const result = await renderWithProviders(
       <ModelDialog onClose={mockOnClose} />,
@@ -384,7 +365,7 @@ describe('<ModelDialog />', () => {
     it('shows Gemini 3.1 models in manual view when Gemini 3.1 IS launched', async () => {
       mockGetGemini31LaunchedSync.mockReturnValue(true);
       const { lastFrame, stdin, waitUntilReady, unmount } =
-        await renderComponent(mockConfig as Config, AuthType.USE_VERTEX_AI);
+        await renderComponent(mockConfig as unknown as Config);
 
       // Go to manual view
       await act(async () => {
@@ -399,38 +380,6 @@ describe('<ModelDialog />', () => {
       const output = lastFrame();
       expect(output).toContain(PREVIEW_GEMINI_3_1_MODEL);
       expect(output).toContain(PREVIEW_GEMINI_FLASH_MODEL);
-      unmount();
-    });
-
-    it('uses custom tools model when Gemini 3.1 IS launched and auth is Gemini API Key', async () => {
-      mockGetGemini31LaunchedSync.mockReturnValue(true);
-      const { stdin, waitUntilReady, unmount } = await renderComponent(
-        mockConfig as Config,
-        AuthType.USE_GEMINI,
-      );
-
-      // Go to manual view
-      await act(async () => {
-        stdin.write('\u001B[B'); // Manual
-      });
-      await waitUntilReady();
-      await act(async () => {
-        stdin.write('\r');
-      });
-      await waitUntilReady();
-
-      // Select Gemini 3.1 (first item in preview section)
-      await act(async () => {
-        stdin.write('\r');
-      });
-      await waitUntilReady();
-
-      await waitFor(() => {
-        expect(mockSetModel).toHaveBeenCalledWith(
-          PREVIEW_GEMINI_3_1_CUSTOM_TOOLS_MODEL,
-          true,
-        );
-      });
       unmount();
     });
 

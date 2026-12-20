@@ -5,19 +5,11 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  coreEvents,
-  convertSessionToClientHistory,
-} from '@google/gemini-cli-core';
-import type {
-  HistoryTurn,
-  Config,
-  ResumedSessionData,
-} from '@google/gemini-cli-core';
+import { coreEvents } from '@google/gemini-cli-core';
+import type { Config, ResumedSessionData } from '@google/gemini-cli-core';
 import type { HistoryItemWithoutId } from '../types.js';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 import { convertSessionToHistoryFormats } from './useSessionBrowser.js';
-import type { Part } from '@google/genai';
 
 interface UseSessionResumeParams {
   config: Config;
@@ -55,9 +47,6 @@ export function useSessionResume({
   const loadHistoryForResume = useCallback(
     async (
       uiHistory: HistoryItemWithoutId[],
-      clientHistory: Array<
-        { role: 'user' | 'model'; parts: Part[] } | HistoryTurn
-      >,
       resumedData: ResumedSessionData,
     ) => {
       // Wait for the client.
@@ -87,7 +76,7 @@ export function useSessionResume({
         }
 
         // Give the history to the Gemini client.
-        await config.getGeminiClient()?.resumeChat(clientHistory, resumedData);
+        await config.getGeminiClient()?.resumeChat([], resumedData);
       } catch (error) {
         coreEvents.emitFeedback(
           'error',
@@ -114,11 +103,7 @@ export function useSessionResume({
       const historyData = convertSessionToHistoryFormats(
         resumedSessionData.conversation.messages,
       );
-      void loadHistoryForResume(
-        historyData.uiHistory,
-        convertSessionToClientHistory(resumedSessionData.conversation.messages),
-        resumedSessionData,
-      );
+      void loadHistoryForResume(historyData.uiHistory, resumedSessionData);
     }
   }, [resumedSessionData, isGeminiClientInitialized, loadHistoryForResume]);
 

@@ -20,7 +20,7 @@ import type {
   ResumedSessionData,
   LoadConversationOptions,
 } from './chatRecordingTypes.js';
-import type { HistoryTurn } from '../core/agentChatHistory.js';
+import type { HistoryTurn } from '../core/client.js';
 import type { ThoughtSummary } from '../utils/thoughtUtils.js';
 
 export {

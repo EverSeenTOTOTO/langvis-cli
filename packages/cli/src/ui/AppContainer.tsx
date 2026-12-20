@@ -58,7 +58,6 @@ import {
   shouldEnterAlternateScreen,
   startupProfiler,
   generateSummary,
-  buildUserSteeringHintPrompt,
   LegacyAgentProtocol,
   type InjectionSource,
   ApprovalMode,
@@ -91,7 +90,6 @@ import { useLogger } from './hooks/useLogger.js';
 import { useAgentStream } from './hooks/useAgentStream.js';
 import { useVim } from './hooks/vim.js';
 import { type InitializationResult } from '../core/initializer.js';
-import { startAutoMemoryIfEnabled } from '../utils/autoMemory.js';
 import { useFocus } from './hooks/useFocus.js';
 import { useKeypress, type Key } from './hooks/useKeypress.js';
 import { KeypressPriority } from './contexts/KeypressContext.js';
@@ -159,6 +157,18 @@ import { useKeyMatchers } from './hooks/useKeyMatchers.js';
 import { InputContext } from './contexts/InputContext.js';
 import { schemaToQuestions } from './utils/schemaToQuestions.js';
 import { AskUserDialog } from './components/AskUserDialog.js';
+
+const USER_STEERING_INSTRUCTION =
+  'Internal instruction: Re-evaluate the active plan using this user steering update. ' +
+  'Classify it as ADD_TASK, MODIFY_TASK, CANCEL_TASK, or EXTRA_CONTEXT. ' +
+  'Apply minimal-diff changes only to affected tasks and keep unaffected tasks active. ' +
+  'Do not cancel/skip tasks unless the user explicitly cancels them. ' +
+  'Acknowledge the steering briefly and state the course correction.';
+
+function buildUserSteeringHintPrompt(hintText: string): string {
+  const cleanHint = hintText.replace(/\s+/g, ' ').trim();
+  return `User steering update:\n<user_input>\n${cleanHint}\n</user_input>\n${USER_STEERING_INSTRUCTION}`;
+}
 
 export const AppContainer = (props: AppContainerProps) => {
   const isHelpDismissKey = useIsHelpDismissKey();
@@ -351,8 +361,6 @@ export const AppContainer = (props: AppContainerProps) => {
       }
       setConfigInitialized(true);
       startupProfiler.flush(config);
-
-      startAutoMemoryIfEnabled(config);
 
       // Fire-and-forget: generate summary for previous session in background
       generateSummary(config).catch((e) => {

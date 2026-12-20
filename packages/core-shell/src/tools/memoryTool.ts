@@ -9,7 +9,6 @@ import { Storage } from '../config/storage.js';
 import { resolveToRealPath } from '../utils/paths.js';
 
 export const DEFAULT_CONTEXT_FILENAME = 'GEMINI.md';
-export const PROJECT_MEMORY_INDEX_FILENAME = 'MEMORY.md';
 
 // This variable will hold the currently configured filenames for GEMINI.md context files.
 // It defaults to DEFAULT_CONTEXT_FILENAME but can be extended by setGeminiMdFilename.
@@ -89,11 +88,4 @@ export function getAllGeminiMdFilenames(): string[] {
 
 export function getGlobalMemoryFilePath(): string {
   return path.join(Storage.getGlobalGeminiDir(), getCurrentGeminiMdFilename());
-}
-
-export function getProjectMemoryIndexFilePath(storage: Storage): string {
-  return path.join(
-    storage.getProjectMemoryDir(),
-    PROJECT_MEMORY_INDEX_FILENAME,
-  );
 }

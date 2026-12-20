@@ -10,7 +10,6 @@ import {
   type SerializableConfirmationDetails,
   type ToolResultDisplay,
   type ToolDisplay,
-  type RetrieveUserQuotaResponse,
   type SkillDefinition,
   type ApprovalMode,
   type Kind,
@@ -176,53 +175,9 @@ export type HistoryItemWarning = HistoryItemBase & {
   text: string;
 };
 
-export type HistoryItemAbout = HistoryItemBase & {
-  type: 'about';
-  cliVersion: string;
-  osVersion: string;
-  sandboxEnv: string;
-  modelVersion: string;
-  selectedAuthType: string;
-  gcpProject: string;
-  ideClient: string;
-  userEmail?: string;
-  tier?: string;
-};
-
 export type HistoryItemHelp = HistoryItemBase & {
   type: 'help';
   timestamp: Date;
-};
-
-export interface HistoryItemQuotaBase extends HistoryItemBase {
-  selectedAuthType?: string;
-  userEmail?: string;
-  tier?: string;
-  currentModel?: string;
-  pooledRemaining?: number;
-  pooledLimit?: number;
-  pooledResetTime?: string;
-}
-
-export interface QuotaStats {
-  remaining: number | undefined;
-  limit: number | undefined;
-  resetTime?: string;
-}
-
-export type HistoryItemStats = HistoryItemQuotaBase & {
-  type: 'stats';
-  duration: string;
-  quotas?: RetrieveUserQuotaResponse;
-  creditBalance?: number;
-};
-
-export type HistoryItemModelStats = HistoryItemQuotaBase & {
-  type: 'model_stats';
-};
-
-export type HistoryItemToolStats = HistoryItemBase & {
-  type: 'tool_stats';
 };
 
 export type HistoryItemModel = HistoryItemBase & {
@@ -304,13 +259,9 @@ export type HistoryItemWithoutId =
   | HistoryItemInfo
   | HistoryItemError
   | HistoryItemWarning
-  | HistoryItemAbout
   | HistoryItemHelp
   | HistoryItemToolGroup
   | HistoryItemToolDisplayGroup
-  | HistoryItemStats
-  | HistoryItemModelStats
-  | HistoryItemToolStats
   | HistoryItemModel
   | HistoryItemQuit
   | HistoryItemCompression
@@ -327,11 +278,7 @@ export enum MessageType {
   ERROR = 'error',
   WARNING = 'warning',
   USER = 'user',
-  ABOUT = 'about',
   HELP = 'help',
-  STATS = 'stats',
-  MODEL_STATS = 'model_stats',
-  TOOL_STATS = 'tool_stats',
   QUIT = 'quit',
   GEMINI = 'gemini',
   COMPRESSION = 'compression',
@@ -347,38 +294,9 @@ export type Message =
       timestamp: Date;
     }
   | {
-      type: MessageType.ABOUT;
-      timestamp: Date;
-      cliVersion: string;
-      osVersion: string;
-      sandboxEnv: string;
-      modelVersion: string;
-      selectedAuthType: string;
-      gcpProject: string;
-      ideClient: string;
-      userEmail?: string;
-      content?: string; // Optional content, not really used for ABOUT
-    }
-  | {
       type: MessageType.HELP;
       timestamp: Date;
       content?: string; // Optional content, not really used for HELP
-    }
-  | {
-      type: MessageType.STATS;
-      timestamp: Date;
-      duration: string;
-      content?: string;
-    }
-  | {
-      type: MessageType.MODEL_STATS;
-      timestamp: Date;
-      content?: string;
-    }
-  | {
-      type: MessageType.TOOL_STATS;
-      timestamp: Date;
-      content?: string;
     }
   | {
       type: MessageType.QUIT;

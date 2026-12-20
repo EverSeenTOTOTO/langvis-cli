@@ -5,7 +5,6 @@
  */
 
 import { Box, Text } from 'ink';
-import { UserIdentity } from './UserIdentity.js';
 import { Tips } from './Tips.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
@@ -67,8 +66,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
   const { bannerText } = useBanner(bannerData);
   const { showTips } = useTips();
 
-  const authType = config.getContentGeneratorConfig()?.authType;
-  const loggedOut = isConfigInitialized && !authType;
+  const showLogoText = isConfigInitialized;
 
   const showHeader = !(
     settings.merged.ui.hideBanner || config.getScreenReader()
@@ -77,7 +75,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
   const ICON = isAppleTerminal() ? MAC_TERMINAL_ICON : DEFAULT_ICON;
 
   let logoTextArt = '';
-  if (loggedOut) {
+  if (showLogoText) {
     const widthOfLongLogo =
       getAsciiArtWidth(longAsciiLogoCompactText) + LOGO_METADATA_PADDING;
 
@@ -121,11 +119,6 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
         <>
           {/* Line 2: Blank */}
           <Box height={1} />
-
-          {/* Lines 3 & 4: User Identity info (Email /auth and Plan /upgrade) */}
-          {settings.merged.ui.showUserIdentity !== false && (
-            <UserIdentity config={config} />
-          )}
         </>
       )}
     </Box>

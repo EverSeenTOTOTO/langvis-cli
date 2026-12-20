@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useMemo, useEffect, useState } from 'react';
-import { type PartListUnion } from '@google/genai';
+import type { PartListUnion } from '@google/genai';
 import process from 'node:process';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 import type {
@@ -13,7 +13,6 @@ import type {
   ToolCallConfirmationDetails,
 } from '@google/gemini-cli-core';
 import {
-  GitService,
   Logger,
   ToolConfirmationOutcome,
   Storage,
@@ -87,13 +86,6 @@ export const useSlashCommandProcessor = (
   const [sessionShellAllowlist, setSessionShellAllowlist] = useState(
     new Set<string>(),
   );
-  const gitService = useMemo(() => {
-    if (!config?.getProjectRoot()) {
-      return;
-    }
-    return new GitService(config.getProjectRoot(), config.storage);
-  }, [config]);
-
   const logger = useMemo(() => {
     const l = new Logger(
       config?.getSessionId() || '',
@@ -120,34 +112,10 @@ export const useSlashCommandProcessor = (
     (message: Message) => {
       // Convert Message to HistoryItemWithoutId
       let historyItemContent: HistoryItemWithoutId;
-      if (message.type === MessageType.ABOUT) {
-        historyItemContent = {
-          type: 'about',
-          cliVersion: message.cliVersion,
-          osVersion: message.osVersion,
-          sandboxEnv: message.sandboxEnv,
-          modelVersion: message.modelVersion,
-          selectedAuthType: message.selectedAuthType,
-          gcpProject: message.gcpProject,
-          ideClient: message.ideClient,
-        };
-      } else if (message.type === MessageType.HELP) {
+      if (message.type === MessageType.HELP) {
         historyItemContent = {
           type: 'help',
           timestamp: message.timestamp,
-        };
-      } else if (message.type === MessageType.STATS) {
-        historyItemContent = {
-          type: 'stats',
-          duration: message.duration,
-        };
-      } else if (message.type === MessageType.MODEL_STATS) {
-        historyItemContent = {
-          type: 'model_stats',
-        };
-      } else if (message.type === MessageType.TOOL_STATS) {
-        historyItemContent = {
-          type: 'tool_stats',
         };
       } else if (message.type === MessageType.QUIT) {
         historyItemContent = {
@@ -174,7 +142,6 @@ export const useSlashCommandProcessor = (
       services: {
         agentContext: config,
         settings,
-        git: gitService,
         logger,
       },
       ui: {
@@ -211,7 +178,6 @@ export const useSlashCommandProcessor = (
     [
       config,
       settings,
-      gitService,
       logger,
       loadHistory,
       addItem,

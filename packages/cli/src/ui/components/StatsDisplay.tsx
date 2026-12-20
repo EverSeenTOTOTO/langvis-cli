@@ -22,8 +22,6 @@ import {
   USER_AGREEMENT_RATE_MEDIUM,
 } from '../utils/displayUtils.js';
 import { computeSessionStats } from '../utils/computeStats.js';
-import { useSettings } from '../contexts/SettingsContext.js';
-import type { QuotaStats } from '../types.js';
 import { LlmRole, getDisplayString } from '@google/gemini-cli-core';
 
 // A more flexible and powerful StatRow component
@@ -231,31 +229,18 @@ interface StatsDisplayProps {
   duration: string;
   title?: string;
   footer?: string;
-  selectedAuthType?: string;
-  userEmail?: string;
-  tier?: string;
   currentModel?: string;
-  quotaStats?: QuotaStats;
-  creditBalance?: number;
 }
 
 export const StatsDisplay: React.FC<StatsDisplayProps> = ({
   duration,
   title,
   footer,
-  selectedAuthType,
-  userEmail,
-  tier,
-  creditBalance,
 }) => {
   const { stats } = useSessionStats();
   const { metrics } = stats;
   const { tools, files, models } = metrics;
   const computed = computeSessionStats(metrics);
-  const settings = useSettings();
-
-  const showUserIdentity = settings.merged.ui.showUserIdentity;
-
   const successThresholds = {
     green: TOOL_SUCCESS_RATE_HIGH,
     yellow: TOOL_SUCCESS_RATE_MEDIUM,
@@ -304,33 +289,6 @@ export const StatsDisplay: React.FC<StatsDisplayProps> = ({
         <StatRow title="Session ID:">
           <Text color={theme.text.primary}>{stats.sessionId}</Text>
         </StatRow>
-        {showUserIdentity && selectedAuthType && (
-          <StatRow title="Auth Method:">
-            <Text color={theme.text.primary}>
-              {selectedAuthType.startsWith('oauth')
-                ? userEmail
-                  ? `Signed in with Google (${userEmail})`
-                  : 'Signed in with Google'
-                : selectedAuthType}
-            </Text>
-          </StatRow>
-        )}
-        {showUserIdentity && tier && (
-          <StatRow title="Tier:">
-            <Text color={theme.text.primary}>{tier}</Text>
-          </StatRow>
-        )}
-        {showUserIdentity && creditBalance != null && creditBalance >= 0 && (
-          <StatRow title="Google AI Credits:">
-            <Text
-              color={
-                creditBalance > 0 ? theme.text.primary : theme.text.secondary
-              }
-            >
-              {creditBalance.toLocaleString()}
-            </Text>
-          </StatRow>
-        )}
         <StatRow title="Tool Calls:">
           <Text color={theme.text.primary}>
             {tools.totalCalls} ({' '}

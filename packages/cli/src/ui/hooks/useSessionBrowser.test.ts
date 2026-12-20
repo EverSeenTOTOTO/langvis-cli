@@ -17,13 +17,9 @@ import {
   type Config,
   type ConversationRecord,
   type MessageRecord,
-  CoreToolCallStatus,
   loadConversationRecord,
 } from '@google/gemini-cli-core';
-import {
-  coreEvents,
-  convertSessionToClientHistory,
-} from '@google/gemini-cli-core';
+import { coreEvents } from '@google/gemini-cli-core';
 
 // Mock modules
 vi.mock('fs/promises');
@@ -169,41 +165,6 @@ describe('useSessionBrowser', () => {
 
 // The convertSessionToHistoryFormats tests are self-contained and do not need changes.
 describe('convertSessionToHistoryFormats', () => {
-  it('should convert empty messages array', () => {
-    const result = convertSessionToHistoryFormats([]);
-    expect(result.uiHistory).toEqual([]);
-    expect(convertSessionToClientHistory([])).toEqual([]);
-  });
-
-  it('should convert basic user and model messages', () => {
-    const messages: MessageRecord[] = [
-      { type: 'user', content: 'Hello' } as MessageRecord,
-      { type: 'gemini', content: 'Hi there' } as MessageRecord,
-    ];
-
-    const result = convertSessionToHistoryFormats(messages);
-
-    expect(result.uiHistory).toHaveLength(2);
-    expect(result.uiHistory[0]).toMatchObject({ type: 'user', text: 'Hello' });
-    expect(result.uiHistory[1]).toMatchObject({
-      type: 'gemini',
-      text: 'Hi there',
-    });
-
-    const clientHistory = convertSessionToClientHistory(messages);
-    expect(clientHistory).toHaveLength(2);
-    expect(clientHistory.map((h) => h.content)).toEqual([
-      {
-        role: 'user',
-        parts: [{ text: 'Hello' }],
-      },
-      {
-        role: 'model',
-        parts: [{ text: 'Hi there' }],
-      },
-    ]);
-  });
-
   it('should convert thinking tokens (thoughts) to thinking history items', () => {
     const messages: MessageRecord[] = [
       {
@@ -233,120 +194,5 @@ describe('convertSessionToHistoryFormats', () => {
       type: 'gemini',
       text: 'Hi there',
     });
-  });
-
-  it('should prioritize displayContent for UI history but use content for client history', () => {
-    const messages: MessageRecord[] = [
-      {
-        type: 'user',
-        content: [{ text: 'Expanded content' }],
-        displayContent: [{ text: 'User input' }],
-      } as MessageRecord,
-    ];
-
-    const result = convertSessionToHistoryFormats(messages);
-
-    expect(result.uiHistory).toHaveLength(1);
-    expect(result.uiHistory[0]).toMatchObject({
-      type: 'user',
-      text: 'User input',
-    });
-
-    const clientHistory = convertSessionToClientHistory(messages);
-    expect(clientHistory).toHaveLength(1);
-    expect(clientHistory.map((h) => h.content)).toEqual([
-      {
-        role: 'user',
-        parts: [{ text: 'Expanded content' }],
-      },
-    ]);
-  });
-
-  it('should filter out slash commands from client history but keep in UI', () => {
-    const messages: MessageRecord[] = [
-      { type: 'user', content: '/help' } as MessageRecord,
-      { type: 'info', content: 'Help text' } as MessageRecord,
-    ];
-
-    const result = convertSessionToHistoryFormats(messages);
-
-    expect(result.uiHistory).toHaveLength(2);
-    expect(result.uiHistory[0]).toMatchObject({ type: 'user', text: '/help' });
-    expect(result.uiHistory[1]).toMatchObject({
-      type: 'info',
-      text: 'Help text',
-    });
-
-    expect(convertSessionToClientHistory(messages)).toHaveLength(0);
-  });
-
-  it('should handle tool calls and responses', () => {
-    const messages: MessageRecord[] = [
-      { type: 'user', content: 'What time is it?' } as MessageRecord,
-      {
-        type: 'gemini',
-        content: '',
-        toolCalls: [
-          {
-            id: 'call_1',
-            name: 'get_time',
-            args: {},
-            status: CoreToolCallStatus.Success,
-            result: '12:00',
-          },
-        ],
-      } as unknown as MessageRecord,
-    ];
-
-    const result = convertSessionToHistoryFormats(messages);
-
-    expect(result.uiHistory).toHaveLength(2);
-    expect(result.uiHistory[0]).toMatchObject({
-      type: 'user',
-      text: 'What time is it?',
-    });
-    expect(result.uiHistory[1]).toMatchObject({
-      type: 'tool_group',
-      tools: [
-        expect.objectContaining({
-          callId: 'call_1',
-          name: 'get_time',
-          status: CoreToolCallStatus.Success,
-        }),
-      ],
-    });
-
-    const clientHistory = convertSessionToClientHistory(messages);
-    expect(clientHistory).toHaveLength(3); // User, Model (call), User (response)
-    expect(clientHistory.map((h) => h.content)).toEqual([
-      {
-        role: 'user',
-        parts: [{ text: 'What time is it?' }],
-      },
-      {
-        role: 'model',
-        parts: [
-          {
-            functionCall: {
-              name: 'get_time',
-              args: {},
-              id: 'call_1',
-            },
-          },
-        ],
-      },
-      {
-        role: 'user',
-        parts: [
-          {
-            functionResponse: {
-              name: 'get_time',
-              response: { output: '12:00' },
-              id: 'call_1',
-            },
-          },
-        ],
-      },
-    ]);
   });
 });

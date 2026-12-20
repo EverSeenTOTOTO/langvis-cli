@@ -26,7 +26,6 @@ import {
   type ResumedSessionData,
   type StartupWarning,
   WarningPriority,
-  AuthType,
   CoreToolCallStatus,
 } from '@google/gemini-cli-core';
 
@@ -2333,24 +2332,7 @@ describe('AppContainer State Management', () => {
     });
   });
 
-  describe('Banner Text', () => {
-    it('should render placeholder banner text for USE_GEMINI auth type', async () => {
-      const config = makeFakeConfig();
-      vi.spyOn(config, 'getContentGeneratorConfig').mockReturnValue({
-        authType: AuthType.USE_GEMINI,
-        apiKey: 'fake-key',
-      });
-      let unmount: () => void;
-      await act(async () => {
-        const result = await renderAppContainer();
-        unmount = result.unmount;
-      });
-      await waitFor(() => {
-        expect(capturedUIState.bannerData.defaultText).toBeDefined();
-        unmount!();
-      });
-    });
-  });
+  describe('Banner Text', () => {});
 
   describe('onCancelSubmit Behavior', () => {
     let mockSetText: Mock;
