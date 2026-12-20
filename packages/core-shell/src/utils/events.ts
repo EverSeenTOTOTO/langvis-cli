@@ -6,14 +6,12 @@
 
 import { EventEmitter } from 'node:events';
 import type { AgentDefinition } from '../agents/types.js';
-import type { McpClient } from '../tools/mcp-client.js';
 import type { ExtensionEvents } from './extensionLoader.js';
 import type { EditorType } from './editor.js';
 import type {
   TokenStorageInitializationEvent,
   KeychainAvailabilityEvent,
 } from '../telemetry/types.js';
-import { debugLogger } from './debugLogger.js';
 import type { ApprovalMode } from '../policy/types.js';
 
 /**
@@ -143,26 +141,6 @@ export interface RetryAttemptPayload {
 }
 
 /**
- * Payload for the 'consent-request' event.
- */
-export interface ConsentRequestPayload {
-  prompt: string;
-  onConfirm: (confirmed: boolean) => void;
-}
-
-/**
- * Payload for the 'mcp-progress' event.
- */
-export interface McpProgressPayload {
-  serverName: string;
-  callId: string;
-  progressToken: string | number;
-  progress: number;
-  total?: number;
-  message?: string;
-}
-
-/**
  * Payload for the 'agents-discovered' event.
  */
 export interface AgentsDiscoveredPayload {
@@ -187,12 +165,6 @@ export interface SlashCommandConflictsPayload {
 /**
  * Payload for the 'quota-changed' event.
  */
-export interface QuotaChangedPayload {
-  remaining: number | undefined;
-  limit: number | undefined;
-  resetTime?: string;
-}
-
 export enum CoreEvent {
   UserFeedback = 'user-feedback',
   ModelChanged = 'model-changed',
@@ -201,22 +173,16 @@ export enum CoreEvent {
   Output = 'output',
   MemoryChanged = 'memory-changed',
   ExternalEditorClosed = 'external-editor-closed',
-  McpClientUpdate = 'mcp-client-update',
-  OauthDisplayMessage = 'oauth-display-message',
   SettingsChanged = 'settings-changed',
   HookStart = 'hook-start',
   HookEnd = 'hook-end',
   HookSystemMessage = 'hook-system-message',
   AgentsRefreshed = 'agents-refreshed',
-  AdminSettingsChanged = 'admin-settings-changed',
   RetryAttempt = 'retry-attempt',
-  ConsentRequest = 'consent-request',
-  McpProgress = 'mcp-progress',
   AgentsDiscovered = 'agents-discovered',
   RequestEditorSelection = 'request-editor-selection',
   EditorSelected = 'editor-selected',
   SlashCommandConflicts = 'slash-command-conflicts',
-  QuotaChanged = 'quota-changed',
   TelemetryKeychainAvailability = 'telemetry-keychain-availability',
   TelemetryTokenStorageType = 'telemetry-token-storage-type',
 }
@@ -235,19 +201,13 @@ export interface CoreEvents extends ExtensionEvents {
   [CoreEvent.ConsoleLog]: [ConsoleLogPayload];
   [CoreEvent.Output]: [OutputPayload];
   [CoreEvent.MemoryChanged]: [MemoryChangedPayload];
-  [CoreEvent.QuotaChanged]: [QuotaChangedPayload];
   [CoreEvent.ExternalEditorClosed]: never[];
-  [CoreEvent.McpClientUpdate]: Array<Map<string, McpClient> | never>;
-  [CoreEvent.OauthDisplayMessage]: string[];
   [CoreEvent.SettingsChanged]: never[];
   [CoreEvent.HookStart]: [HookStartPayload];
   [CoreEvent.HookEnd]: [HookEndPayload];
   [CoreEvent.HookSystemMessage]: [HookSystemMessagePayload];
   [CoreEvent.AgentsRefreshed]: never[];
-  [CoreEvent.AdminSettingsChanged]: never[];
   [CoreEvent.RetryAttempt]: [RetryAttemptPayload];
-  [CoreEvent.ConsentRequest]: [ConsentRequestPayload];
-  [CoreEvent.McpProgress]: [McpProgressPayload];
   [CoreEvent.AgentsDiscovered]: [AgentsDiscoveredPayload];
   [CoreEvent.RequestEditorSelection]: never[];
   [CoreEvent.EditorSelected]: [EditorSelectedPayload];
@@ -388,35 +348,10 @@ export class CoreEventEmitter extends EventEmitter<CoreEvents> {
   }
 
   /**
-   * Notifies subscribers that admin settings have changed.
-   */
-  emitAdminSettingsChanged(): void {
-    this.emit(CoreEvent.AdminSettingsChanged);
-  }
-
-  /**
    * Notifies subscribers that a retry attempt is happening.
    */
   emitRetryAttempt(payload: RetryAttemptPayload): void {
     this.emit(CoreEvent.RetryAttempt, payload);
-  }
-
-  /**
-   * Requests consent from the user via the UI.
-   */
-  emitConsentRequest(payload: ConsentRequestPayload): void {
-    this._emitOrQueue(CoreEvent.ConsentRequest, payload);
-  }
-
-  /**
-   * Notifies subscribers that progress has been made on an MCP tool call.
-   */
-  emitMcpProgress(payload: McpProgressPayload): void {
-    if (!Number.isFinite(payload.progress) || payload.progress < 0) {
-      debugLogger.log(`Invalid progress value: ${payload.progress}`);
-      return;
-    }
-    this.emit(CoreEvent.McpProgress, payload);
   }
 
   /**
@@ -430,18 +365,6 @@ export class CoreEventEmitter extends EventEmitter<CoreEvents> {
   emitSlashCommandConflicts(conflicts: SlashCommandConflict[]): void {
     const payload: SlashCommandConflictsPayload = { conflicts };
     this._emitOrQueue(CoreEvent.SlashCommandConflicts, payload);
-  }
-
-  /**
-   * Notifies subscribers that the quota has changed.
-   */
-  emitQuotaChanged(
-    remaining: number | undefined,
-    limit: number | undefined,
-    resetTime?: string,
-  ): void {
-    const payload: QuotaChangedPayload = { remaining, limit, resetTime };
-    this.emit(CoreEvent.QuotaChanged, payload);
   }
 
   /**

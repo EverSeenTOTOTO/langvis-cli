@@ -79,7 +79,6 @@ import {
 } from './utils/sessionUtils.js';
 import { deleteSession, listSessions } from './utils/sessions.js';
 import { setupTerminalAndTheme } from './utils/terminalTheme.js';
-import { runDeferredCommand } from './deferred.js';
 import { cleanupBackgroundLogs } from './utils/logCleanup.js';
 import { SlashCommandConflictHandler } from './services/SlashCommandConflictHandler.js';
 
@@ -333,10 +332,6 @@ export async function main() {
   let config: Config | undefined;
   const cliStartupHandle = startupProfiler.start('cli_startup');
 
-  // Listen for admin controls from parent process (IPC).
-  const adminControlsListner = setupAdminControlsListener();
-  registerCleanup(adminControlsListner.cleanup);
-
   const cleanupStdio = patchStdio();
   registerSyncCleanup(() => {
     // This is needed to ensure we don't lose any buffered output.
@@ -434,22 +429,10 @@ export async function main() {
     process.exit(ExitCodes.FATAL_INPUT_ERROR);
   }
 
-  const partialConfig = await loadCliConfig(settings.merged, sessionId, argv, {
-    projectHooks: settings.workspace.settings.hooks,
-    skipExtensions: true,
-    loadedSettings: settings,
-  });
-
-  adminControlsListner.setConfig(partialConfig);
-
-  // Run deferred command now that we have admin settings.
-  await runDeferredCommand(settings.merged);
-
   {
     const loadConfigHandle = startupProfiler.start('load_cli_config');
     config = await loadCliConfig(settings.merged, sessionId, argv, {
       projectHooks: settings.workspace.settings.hooks,
-      loadedSettings: settings,
     });
     loadConfigHandle?.end();
 
@@ -457,8 +440,6 @@ export async function main() {
     // storage-related operations (like listing or resuming sessions) have
     // access to the project identifier.
     await config.storage.initialize();
-
-    adminControlsListner.setConfig(config);
 
     // Register config for telemetry shutdown
     registerTelemetryConfig(config);
@@ -631,40 +612,4 @@ export function initializeOutputListenersAndFlush(config?: Config) {
       return { event, args };
     },
   );
-}
-
-function setupAdminControlsListener() {
-  let pendingSettings:
-    | import('@google/gemini-cli-core').AdminControlsSettings
-    | undefined;
-  let config: Config | undefined;
-
-  const messageHandler = (msg: unknown) => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    const message = msg as {
-      type?: string;
-      settings?: import('@google/gemini-cli-core').AdminControlsSettings;
-    };
-    if (message?.type === 'admin-settings' && message.settings) {
-      if (config) {
-        config.setRemoteAdminSettings(message.settings);
-      } else {
-        pendingSettings = message.settings;
-      }
-    }
-  };
-
-  process.on('message', messageHandler);
-
-  return {
-    setConfig: (newConfig: Config) => {
-      config = newConfig;
-      if (pendingSettings) {
-        config.setRemoteAdminSettings(pendingSettings);
-      }
-    },
-    cleanup: () => {
-      process.off('message', messageHandler);
-    },
-  };
 }

@@ -40,15 +40,13 @@ import {
   getToolAliases,
   AGENT_TOOL_NAME,
   EDIT_TOOL_NAMES,
-} from '../tools/tool-names.js';
-import { PARAM_ADDITIONAL_PERMISSIONS } from '../tools/definitions/base-declarations.js';
-import {
   MCP_TOOL_PREFIX,
   isMcpToolAnnotation,
   parseMcpToolName,
   formatMcpToolName,
   isMcpToolName,
-} from '../tools/mcp-tool.js';
+} from '../tools/tool-names.js';
+import { PARAM_ADDITIONAL_PERMISSIONS } from '../tools/definitions/base-declarations.js';
 import {
   type SandboxManager,
   NoopSandboxManager,

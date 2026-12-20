@@ -33,10 +33,6 @@ export const StatusDisplay: React.FC<StatusDisplayProps> = ({
         ideContext={uiState.ideContextState}
         geminiMdFileCount={uiState.geminiMdFileCount}
         contextFileNames={uiState.contextFileNames}
-        mcpServers={config.getMcpClientManager()?.getMcpServers() ?? {}}
-        blockedMcpServers={
-          config.getMcpClientManager()?.getBlockedMcpServers() ?? []
-        }
         skillCount={config.getSkillManager().getDisplayableSkills().length}
         backgroundProcessCount={uiState.backgroundTaskCount}
       />

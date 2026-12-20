@@ -19,7 +19,6 @@ import {
   coreEvents,
   homedir,
   AuthType,
-  type AdminControlsSettings,
   createCache,
   isFileAndDirectorySecureSync,
   createPathSecurityCache,
@@ -344,7 +343,6 @@ export class LoadedSettings {
   private _workspaceFile: SettingsFile;
   private _merged: MergedSettings;
   private _snapshot: LoadedSettingsSnapshot;
-  private _remoteAdminSettings: Partial<Settings> | undefined;
 
   get merged(): MergedSettings {
     return this._merged;
@@ -404,7 +402,7 @@ export class LoadedSettings {
       merged.admin = customDeepMerge(
         (path: string[]) => getMergeStrategyForPath(['admin', ...path]),
         adminDefaults,
-        this._remoteAdminSettings?.admin ?? {},
+        {},
       ) as MergedSettings['admin'];
     }
     return merged;
@@ -482,79 +480,6 @@ export class LoadedSettings {
     this._merged = this.computeMergedSettings();
     this._snapshot = this.computeSnapshot();
     coreEvents.emitSettingsChanged();
-  }
-
-  setRemoteAdminSettings(remoteSettings: AdminControlsSettings): void {
-    const admin: Settings['admin'] = {};
-    const { strictModeDisabled, mcpSetting, cliFeatureSetting } =
-      remoteSettings;
-
-    if (Object.keys(remoteSettings).length === 0) {
-      this._remoteAdminSettings = { admin };
-      this._merged = this.computeMergedSettings();
-      return;
-    }
-
-    admin.secureModeEnabled = !strictModeDisabled;
-    admin.mcp = {
-      enabled: mcpSetting?.mcpEnabled,
-      config: mcpSetting?.mcpConfig?.mcpServers,
-      requiredConfig: mcpSetting?.requiredMcpConfig,
-    };
-    admin.extensions = {
-      enabled: cliFeatureSetting?.extensionsSetting?.extensionsEnabled,
-    };
-    admin.skills = {
-      enabled: cliFeatureSetting?.unmanagedCapabilitiesEnabled,
-    };
-
-    this._remoteAdminSettings = { admin };
-    this._merged = this.computeMergedSettings();
-  }
-
-  /**
-   * Returns a consolidated list of excluded MCP servers across all settings files.
-   */
-  getConsolidatedExcludedMcpServers(): string[] {
-    const scopes = [
-      this.system,
-      this.systemDefaults,
-      this.user,
-      this.workspace,
-    ];
-    return scopes.flatMap((scope) => {
-      const excluded = scope?.settings?.mcp?.excluded;
-      return Array.isArray(excluded) ? excluded : [];
-    });
-  }
-
-  /**
-   * Returns a consolidated list of allowed MCP servers (via intersection of all defined lists).
-   */
-  getConsolidatedAllowedMcpServers(): string[] | undefined {
-    const scopes = [
-      this.system,
-      this.systemDefaults,
-      this.user,
-      this.workspace,
-    ];
-    const definedAllowlists = scopes.flatMap((scope) => {
-      const allowed = scope?.settings?.mcp?.allowed;
-      return Array.isArray(allowed) ? [allowed] : [];
-    });
-
-    if (definedAllowlists.length === 0) {
-      return undefined;
-    }
-
-    return definedAllowlists.reduce((acc, current) => {
-      const normalizedCurrent = new Set(
-        current.map((item) => item.toLowerCase().trim()),
-      );
-      return acc.filter((item) =>
-        normalizedCurrent.has(item.toLowerCase().trim()),
-      );
-    });
   }
 }
 

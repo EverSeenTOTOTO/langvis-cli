@@ -191,86 +191,6 @@ describe('settings-validation', () => {
       expect(result.success).toBe(true);
     });
 
-    it('should validate complex nested mcpServers configuration', () => {
-      const invalidSettings = {
-        mcpServers: {
-          'my-server': {
-            command: 123, // Should be string
-            args: ['arg1'],
-            env: {
-              VAR: 'value',
-            },
-          },
-        },
-      };
-
-      const result = validateSettings(invalidSettings);
-      expect(result.success).toBe(false);
-      if (result.error) {
-        expect(result.error.issues.length).toBeGreaterThan(0);
-        // Path should be mcpServers.my-server.command
-        const issue = result.error.issues.find((i) =>
-          i.path.includes('command'),
-        );
-        expect(issue).toBeDefined();
-        expect(issue?.code).toBe('invalid_type');
-      }
-    });
-
-    it('should validate mcpServers with type field for all transport types', () => {
-      const validSettings = {
-        mcpServers: {
-          'sse-server': {
-            url: 'https://example.com/sse',
-            type: 'sse',
-            headers: { 'X-API-Key': 'key' },
-          },
-          'http-server': {
-            url: 'https://example.com/mcp',
-            type: 'http',
-          },
-          'stdio-server': {
-            command: '/usr/bin/mcp-server',
-            type: 'stdio',
-          },
-        },
-      };
-
-      const result = validateSettings(validSettings);
-      expect(result.success).toBe(true);
-    });
-
-    it('should reject invalid type values in mcpServers', () => {
-      const invalidSettings = {
-        mcpServers: {
-          'bad-server': {
-            url: 'https://example.com/mcp',
-            type: 'invalid-type',
-          },
-        },
-      };
-
-      const result = validateSettings(invalidSettings);
-      expect(result.success).toBe(false);
-    });
-
-    it('should validate mcpServers without type field', () => {
-      const validSettings = {
-        mcpServers: {
-          'stdio-server': {
-            command: '/usr/bin/mcp-server',
-            args: ['--port', '8080'],
-          },
-          'url-server': {
-            url: 'https://example.com/mcp',
-          },
-        },
-      };
-
-      const result = validateSettings(validSettings);
-      expect(result.success).toBe(true);
-    });
-
     it('should validate complex nested customThemes configuration', () => {
       const invalidSettings = {
         ui: {
@@ -392,10 +312,11 @@ describe('settings-validation', () => {
 
       it('should cast strings to booleans/numbers in shared definitions (refs)', () => {
         const settings = {
-          mcpServers: {
-            'test-server': {
-              command: 'node',
-              trust: 'true', // from boolean ref
+          agents: {
+            overrides: {
+              'test-agent': {
+                enabled: 'true', // from boolean ref
+              },
             },
           },
         };
@@ -403,7 +324,7 @@ describe('settings-validation', () => {
         const result = validateSettings(settings);
         expect(result.success).toBe(true);
         const data = result.data as Settings;
-        expect(data.mcpServers?.['test-server'].trust).toBe(true);
+        expect(data.agents?.overrides?.['test-agent']?.enabled).toBe(true);
       });
     });
   });

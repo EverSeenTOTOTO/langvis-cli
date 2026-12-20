@@ -15,11 +15,9 @@ import {
   fileExists,
   ReadManyFilesTool,
   REFERENCE_CONTENT_START,
-  REFERENCE_CONTENT_END,
   CoreToolCallStatus,
   resolveAtCommandPath,
 } from '@google/gemini-cli-core';
-import { Buffer } from 'node:buffer';
 import type {
   HistoryItemToolGroup,
   IndividualToolCallDisplay,
@@ -27,7 +25,6 @@ import type {
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 
 const REF_CONTENT_HEADER = `\n${REFERENCE_CONTENT_START}`;
-const REF_CONTENT_FOOTER = `\n${REFERENCE_CONTENT_END}`;
 
 /**
  * Escapes unescaped @ symbols so they are not interpreted as @path commands.
@@ -142,15 +139,12 @@ function categorizeAtCommands(
   config: Config,
 ): {
   agentParts: AtCommandPart[];
-  resourceParts: AtCommandPart[];
   fileParts: AtCommandPart[];
 } {
   const agentParts: AtCommandPart[] = [];
-  const resourceParts: AtCommandPart[] = [];
   const fileParts: AtCommandPart[] = [];
 
   const agentRegistry = config.getAgentRegistry?.();
-  const resourceRegistry = config.getResourceRegistry();
 
   for (const part of commandParts) {
     if (part.type !== 'atPath' || part.content === '@') {
@@ -161,14 +155,12 @@ function categorizeAtCommands(
 
     if (agentRegistry?.getDefinition(name)) {
       agentParts.push(part);
-    } else if (resourceRegistry.findResourceByUri(name)) {
-      resourceParts.push(part);
     } else {
       fileParts.push(part);
     }
   }
 
-  return { agentParts, resourceParts, fileParts };
+  return { agentParts, fileParts };
 }
 
 /**
@@ -405,101 +397,6 @@ function constructInitialQuery(
 }
 
 /**
- * Reads content from MCP resources.
- */
-async function readMcpResources(
-  resourceParts: AtCommandPart[],
-  config: Config,
-  signal: AbortSignal,
-): Promise<{
-  parts: PartUnion[];
-  displays: IndividualToolCallDisplay[];
-  error?: string;
-}> {
-  const resourceRegistry = config.getResourceRegistry();
-  const mcpClientManager = config.getMcpClientManager();
-  const parts: PartUnion[] = [];
-  const displays: IndividualToolCallDisplay[] = [];
-
-  const resourcePromises = resourceParts.map(async (part) => {
-    const uri = part.content.substring(1);
-    const resource = resourceRegistry.findResourceByUri(uri);
-    if (!resource) {
-      // Should not happen as it was categorized as a resource
-      return { success: false, parts: [], uri };
-    }
-
-    const client = mcpClientManager?.getClient(resource.serverName);
-    try {
-      if (!client) {
-        throw new Error(
-          `MCP client for server '${resource.serverName}' is not available or not connected.`,
-        );
-      }
-      const response = await client.readResource(resource.uri, { signal });
-      const resourceParts = convertResourceContentsToParts(response);
-      return {
-        success: true,
-        parts: resourceParts,
-        uri: resource.uri,
-        display: {
-          callId: `mcp-resource-${resource.serverName}-${resource.uri}`,
-          name: `resources/read (${resource.serverName})`,
-          description: resource.uri,
-          status: CoreToolCallStatus.Success,
-          isClientInitiated: true,
-          resultDisplay: `Successfully read resource ${resource.uri}`,
-          confirmationDetails: undefined,
-        } as IndividualToolCallDisplay,
-      };
-    } catch (error) {
-      return {
-        success: false,
-        parts: [],
-        uri: resource.uri,
-        display: {
-          callId: `mcp-resource-${resource.serverName}-${resource.uri}`,
-          name: `resources/read (${resource.serverName})`,
-          description: resource.uri,
-          status: CoreToolCallStatus.Error,
-          isClientInitiated: true,
-          resultDisplay: `Error reading resource ${resource.uri}: ${getErrorMessage(error)}`,
-          confirmationDetails: undefined,
-        } as IndividualToolCallDisplay,
-      };
-    }
-  });
-
-  const resourceResults = await Promise.all(resourcePromises);
-  let hasError = false;
-
-  for (const result of resourceResults) {
-    if (result.display) {
-      displays.push(result.display);
-    }
-    if (result.success) {
-      parts.push({ text: `\nContent from @${result.uri}:\n` });
-      parts.push(...result.parts);
-    } else {
-      hasError = true;
-    }
-  }
-
-  if (hasError) {
-    const firstError = displays.find(
-      (d) => d.status === CoreToolCallStatus.Error,
-    );
-    return {
-      parts: [],
-      displays,
-      error: `Exiting due to an error processing the @ command: ${firstError?.resultDisplay}`,
-    };
-  }
-
-  return { parts, displays };
-}
-
-/**
  * Reads content from local files using the ReadManyFilesTool.
  */
 async function readLocalFiles(
@@ -662,12 +559,11 @@ function reportIgnoredFiles(
 /**
  * Processes user input containing one or more '@<path>' commands.
  * - Workspace paths are read via the 'read_many_files' tool.
- * - MCP resource URIs are read via each server's `resources/read`.
  * The user query is updated with inline content blocks so the LLM receives the
  * referenced context directly.
  *
  * @returns An object indicating whether the main hook should proceed with an
- *          LLM call and the processed query parts (including file/resource content).
+ *          LLM call and the processed query parts (including file content).
  */
 export async function handleAtCommand({
   query,
@@ -680,10 +576,7 @@ export async function handleAtCommand({
 }: HandleAtCommandParams): Promise<HandleAtCommandResult> {
   const commandParts = parseAllAtCommands(query, escapePastedAtSymbols);
 
-  const { agentParts, resourceParts, fileParts } = categorizeAtCommands(
-    commandParts,
-    config,
-  );
+  const { agentParts, fileParts } = categorizeAtCommands(commandParts, config);
 
   const { resolvedFiles, ignoredFiles } = await resolveFilePaths(
     fileParts,
@@ -694,14 +587,8 @@ export async function handleAtCommand({
 
   reportIgnoredFiles(ignoredFiles, onDebugMessage);
 
-  if (
-    resolvedFiles.length === 0 &&
-    resourceParts.length === 0 &&
-    agentParts.length === 0
-  ) {
-    onDebugMessage(
-      'No valid file paths, resources, or agents found in @ commands.',
-    );
+  if (resolvedFiles.length === 0 && agentParts.length === 0) {
+    onDebugMessage('No valid file paths or agents found in @ commands.');
     return { processedQuery: [{ text: query }] };
   }
 
@@ -718,28 +605,19 @@ export async function handleAtCommand({
     processedQueryParts.push({ text: agentNudge });
   }
 
-  const [mcpResult, fileResult] = await Promise.all([
-    readMcpResources(resourceParts, config, signal),
-    readLocalFiles(resolvedFiles, config, signal, userMessageTimestamp),
-  ]);
+  const fileResult = await readLocalFiles(
+    resolvedFiles,
+    config,
+    signal,
+    userMessageTimestamp,
+  );
 
-  const hasContent = mcpResult.parts.length > 0 || fileResult.parts.length > 0;
-  if (hasContent) {
+  if (fileResult.parts.length > 0) {
     processedQueryParts.push({ text: REF_CONTENT_HEADER });
-    processedQueryParts.push(...mcpResult.parts);
     processedQueryParts.push(...fileResult.parts);
-
-    // Only add footer if we didn't read local files (because ReadManyFilesTool adds it)
-    // AND we read MCP resources (so we need to close the block).
-    if (fileResult.parts.length === 0 && mcpResult.parts.length > 0) {
-      processedQueryParts.push({ text: REF_CONTENT_FOOTER });
-    }
   }
 
-  const allDisplays = [
-    ...mcpResult.displays,
-    ...(fileResult.display ? [fileResult.display] : []),
-  ];
+  const allDisplays = fileResult.display ? [fileResult.display] : [];
 
   if (allDisplays.length > 0) {
     addItem(
@@ -751,44 +629,10 @@ export async function handleAtCommand({
     );
   }
 
-  if (mcpResult.error) {
-    debugLogger.error(mcpResult.error);
-    return { processedQuery: null, error: mcpResult.error };
-  }
   if (fileResult.error) {
     debugLogger.error(fileResult.error);
     return { processedQuery: null, error: fileResult.error };
   }
 
   return { processedQuery: processedQueryParts };
-}
-
-function convertResourceContentsToParts(response: {
-  contents?: Array<{
-    text?: string;
-    blob?: string;
-    mimeType?: string;
-    resource?: {
-      text?: string;
-      blob?: string;
-      mimeType?: string;
-    };
-  }>;
-}): PartUnion[] {
-  return (response.contents ?? []).flatMap((content) => {
-    const candidate = content.resource ?? content;
-    if (candidate.text) {
-      return [{ text: candidate.text }];
-    }
-    if (candidate.blob) {
-      const sizeBytes = Buffer.from(candidate.blob, 'base64').length;
-      const mimeType = candidate.mimeType ?? 'application/octet-stream';
-      return [
-        {
-          text: `[Binary resource content ${mimeType}, ${sizeBytes} bytes]`,
-        },
-      ];
-    }
-    return [];
-  });
 }

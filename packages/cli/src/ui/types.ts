@@ -6,7 +6,6 @@
 
 import {
   type CompressionStatus,
-  type MCPServerConfig,
   type ThoughtSummary,
   type SerializableConfirmationDetails,
   type ToolResultDisplay,
@@ -296,71 +295,6 @@ export type HistoryItemSkillsList = HistoryItemBase & {
   showDescriptions: boolean;
 };
 
-// JSON-friendly types for using as a simple data model showing info about an
-// MCP Server.
-export interface JsonMcpTool {
-  serverName: string;
-  name: string;
-  description?: string;
-  schema?: {
-    parametersJsonSchema?: unknown;
-    parameters?: unknown;
-  };
-}
-
-export interface JsonMcpPrompt {
-  serverName: string;
-  name: string;
-  description?: string;
-}
-
-export interface JsonMcpResource {
-  serverName: string;
-  name?: string;
-  uri?: string;
-  mimeType?: string;
-  description?: string;
-}
-
-export type HistoryItemGemmaStatus = HistoryItemBase & {
-  type: 'gemma_status';
-  binaryInstalled: boolean;
-  binaryPath: string | null;
-  modelName: string;
-  modelDownloaded: boolean;
-  serverRunning: boolean;
-  serverPid: number | null;
-  serverPort: number;
-  settingsEnabled: boolean;
-  allPassing: boolean;
-};
-
-export type HistoryItemMcpStatus = HistoryItemBase & {
-  type: 'mcp_status';
-  servers: Record<string, MCPServerConfig>;
-  tools: JsonMcpTool[];
-  prompts: JsonMcpPrompt[];
-  resources: JsonMcpResource[];
-  authStatus: Record<
-    string,
-    'authenticated' | 'expired' | 'unauthenticated' | 'not-configured'
-  >;
-  enablementState: Record<
-    string,
-    {
-      enabled: boolean;
-      isSessionDisabled: boolean;
-      isPersistentDisabled: boolean;
-    }
-  >;
-  errors: Record<string, string>;
-  blockedServers: Array<{ name: string; extensionName: string }>;
-  discoveryInProgress: boolean;
-  connectingServers: string[];
-  showDescriptions: boolean;
-  showSchema: boolean;
-};
-
 // Individually exported types extending HistoryItemBase
 export type HistoryItemWithoutId =
   | HistoryItemUser
@@ -382,8 +316,6 @@ export type HistoryItemWithoutId =
   | HistoryItemCompression
   | HistoryItemHint
   | HistoryItemSkillsList
-  | HistoryItemMcpStatus
-  | HistoryItemGemmaStatus
   | HistoryItemThinking
   | HistoryItemSubagent;
 
@@ -405,8 +337,6 @@ export enum MessageType {
   COMPRESSION = 'compression',
   HINT = 'hint',
   SKILLS_LIST = 'skills_list',
-  MCP_STATUS = 'mcp_status',
-  GEMMA_STATUS = 'gemma_status',
 }
 
 // Simplified message structure for internal feedback

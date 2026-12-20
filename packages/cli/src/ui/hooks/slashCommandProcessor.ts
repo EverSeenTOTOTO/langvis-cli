@@ -25,9 +25,6 @@ import {
   Storage,
   IdeClient,
   coreEvents,
-  addMCPStatusChangeListener,
-  removeMCPStatusChangeListener,
-  MCPDiscoveryState,
   CoreToolCallStatus,
 } from '@google/gemini-cli-core';
 import { useSessionStats } from '../contexts/SessionContext.js';
@@ -45,7 +42,6 @@ import { type CommandContext, type SlashCommand } from '../commands/types.js';
 import { CommandService } from '../../services/CommandService.js';
 import { BuiltinCommandLoader } from '../../services/BuiltinCommandLoader.js';
 import { FileCommandLoader } from '../../services/FileCommandLoader.js';
-import { McpPromptLoader } from '../../services/McpPromptLoader.js';
 import { SkillCommandLoader } from '../../services/SkillCommandLoader.js';
 import { parseSlashCommand } from '../../utils/commands.js';
 import {
@@ -284,10 +280,6 @@ export const useSlashCommandProcessor = (
       ideClient.addStatusChangeListener(listener);
     })();
 
-    // Listen for MCP server status changes (e.g. connection, discovery completion)
-    // to reload slash commands (since they may include MCP prompts).
-    addMCPStatusChangeListener(listener);
-
     // TODO: Ideally this would happen more directly inside the ExtensionLoader,
     // but the CommandService today is not conducive to that since it isn't a
     // long lived service but instead gets fully re-created based on reload
@@ -305,7 +297,6 @@ export const useSlashCommandProcessor = (
     return () => {
       isActive = false;
       activeIdeClient?.removeStatusChangeListener(listener);
-      removeMCPStatusChangeListener(listener);
       coreEvents.off('extensionsStarting', extensionEventListener);
       coreEvents.off('extensionsStopping', extensionEventListener);
     };
@@ -320,7 +311,6 @@ export const useSlashCommandProcessor = (
         [
           new BuiltinCommandLoader(config),
           new SkillCommandLoader(config),
-          new McpPromptLoader(config),
           new FileCommandLoader(config),
         ],
         controller.signal,
@@ -363,27 +353,9 @@ export const useSlashCommandProcessor = (
         canonicalPath: resolvedCommandPath,
       } = parseSlashCommand(trimmed, commands);
 
-      // If the input doesn't match any known command, check if MCP servers
-      // are still loading (the command might come from an MCP server).
-      // Otherwise, treat it as regular text input (e.g. file paths like
-      // /home/user/file.txt) and let it be sent to the model.
+      // Unknown slash input is regular text (e.g. file paths like
+      // /home/user/file.txt); let it be sent to the model.
       if (!commandToExecute) {
-        const isMcpLoading =
-          config?.getMcpClientManager()?.getDiscoveryState() ===
-          MCPDiscoveryState.IN_PROGRESS;
-        if (isMcpLoading) {
-          setIsProcessing(true);
-          if (addToHistory) {
-            addItem({ type: MessageType.USER, text: trimmed }, Date.now());
-          }
-          addMessage({
-            type: MessageType.ERROR,
-            content: `Unknown command: ${trimmed}. Command might have been from an MCP server but MCP servers are not done loading.`,
-            timestamp: new Date(),
-          });
-          setIsProcessing(false);
-          return { type: 'handled' };
-        }
         return false;
       }
 

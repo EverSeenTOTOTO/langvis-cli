@@ -16,6 +16,8 @@ import { buildArgsPatterns, isSafeRegExp } from './utils.js';
 import {
   isValidToolName,
   ALL_BUILTIN_TOOL_NAMES,
+  MCP_TOOL_PREFIX,
+  formatMcpToolName,
 } from '../tools/tool-names.js';
 import { getToolSuggestion } from '../utils/tool-utils.js';
 import levenshtein from 'fast-levenshtein';
@@ -24,7 +26,6 @@ import path from 'node:path';
 import toml from '@iarna/toml';
 import { z, type ZodError } from 'zod';
 import { isNodeError } from '../utils/errors.js';
-import { MCP_TOOL_PREFIX, formatMcpToolName } from '../tools/mcp-tool.js';
 
 /**
  * Maximum Levenshtein distance to consider a name a likely typo of a built-in tool.

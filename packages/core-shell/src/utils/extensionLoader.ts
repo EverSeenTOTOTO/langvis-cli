@@ -71,7 +71,6 @@ export abstract class ExtensionLoader {
       completed: this.startCompletedCount,
     });
     try {
-      await this.config.getMcpClientManager()!.startExtension(extension);
       await this.maybeRefreshGeminiTools(extension);
 
       // Register policy rules and checkers
@@ -180,7 +179,6 @@ export abstract class ExtensionLoader {
     });
 
     try {
-      await this.config.getMcpClientManager()!.stopExtension(extension);
       await this.maybeRefreshGeminiTools(extension);
 
       // Unregister policy rules and checkers

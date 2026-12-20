@@ -58,9 +58,7 @@ export async function createPolicyEngineConfig(
   // Explicitly construct PolicySettings from Settings to ensure type safety
   // and avoid accidental leakage of other settings properties.
   const policySettings: PolicySettings = {
-    mcp: settings.mcp,
     tools: settings.tools,
-    mcpServers: settings.mcpServers,
     policyPaths: settings.policyPaths,
     adminPolicyPaths: settings.adminPolicyPaths,
     workspacePoliciesDir,

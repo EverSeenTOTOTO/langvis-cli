@@ -33,9 +33,9 @@ import { SHELL_TOOL_NAMES } from '../utils/shell-utils.js';
 import {
   SHELL_TOOL_NAME,
   TOOLS_REQUIRING_NARROWING,
+  MCP_TOOL_PREFIX,
 } from '../tools/tool-names.js';
 import { isNodeError } from '../utils/errors.js';
-import { MCP_TOOL_PREFIX } from '../tools/mcp-tool.js';
 
 import { isDirectorySecure } from '../utils/security.js';
 

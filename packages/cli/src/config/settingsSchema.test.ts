@@ -18,7 +18,6 @@ describe('SettingsSchema', () => {
   describe('getSettingsSchema', () => {
     it('should contain all expected top-level settings', () => {
       const expectedSettings: Array<keyof Settings> = [
-        'mcpServers',
         'general',
         'ui',
         'ide',
@@ -27,7 +26,6 @@ describe('SettingsSchema', () => {
         'model',
         'context',
         'tools',
-        'mcp',
         'security',
         'advanced',
       ];
@@ -60,7 +58,6 @@ describe('SettingsSchema', () => {
         'model',
         'context',
         'tools',
-        'mcp',
         'security',
         'advanced',
       ];
@@ -232,7 +229,6 @@ describe('SettingsSchema', () => {
       expect(getSettingsSchema().tools.properties.core.showInDialog).toBe(
         false,
       );
-      expect(getSettingsSchema().mcpServers.showInDialog).toBe(false);
       expect(getSettingsSchema().telemetry.showInDialog).toBe(false);
 
       // Check that some settings are appropriately hidden

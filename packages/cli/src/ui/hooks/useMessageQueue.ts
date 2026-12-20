@@ -11,7 +11,6 @@ export interface UseMessageQueueOptions {
   isConfigInitialized: boolean;
   streamingState: StreamingState;
   submitQuery: (query: string) => void;
-  isMcpReady: boolean;
   isCompressing?: boolean;
 }
 
@@ -32,7 +31,6 @@ export function useMessageQueue({
   isConfigInitialized,
   streamingState,
   submitQuery,
-  isMcpReady,
   isCompressing = false,
 }: UseMessageQueueOptions): UseMessageQueueReturn {
   const [messageQueue, setMessageQueue] = useState<string[]>([]);
@@ -72,7 +70,6 @@ export function useMessageQueue({
       isConfigInitialized &&
       streamingState === StreamingState.Idle &&
       !isCompressing &&
-      isMcpReady &&
       messageQueue.length > 0
     ) {
       // Combine all messages with double newlines for clarity
@@ -84,7 +81,6 @@ export function useMessageQueue({
   }, [
     isConfigInitialized,
     streamingState,
-    isMcpReady,
     messageQueue,
     submitQuery,
     isCompressing,

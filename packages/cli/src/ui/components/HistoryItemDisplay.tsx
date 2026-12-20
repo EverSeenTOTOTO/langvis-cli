@@ -27,10 +27,7 @@ import { ToolStatsDisplay } from './ToolStatsDisplay.js';
 import { SessionSummaryDisplay } from './SessionSummaryDisplay.js';
 import { Help } from './Help.js';
 import type { SlashCommand } from '../commands/types.js';
-import { getMCPServerStatus } from '@google/gemini-cli-core';
 import { SkillsList } from './views/SkillsList.js';
-import { McpStatus } from './views/McpStatus.js';
-import { GemmaStatus } from './views/GemmaStatus.js';
 import { ModelMessage } from './messages/ModelMessage.js';
 import { ThinkingMessage } from './messages/ThinkingMessage.js';
 import { HintMessage } from './messages/HintMessage.js';
@@ -213,12 +210,6 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
           skills={itemForDisplay.skills}
           showDescriptions={itemForDisplay.showDescriptions}
         />
-      )}
-      {itemForDisplay.type === 'mcp_status' && (
-        <McpStatus {...itemForDisplay} serverStatus={getMCPServerStatus} />
-      )}
-      {itemForDisplay.type === 'gemma_status' && (
-        <GemmaStatus {...itemForDisplay} />
       )}
     </Box>
   );

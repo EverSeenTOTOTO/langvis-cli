@@ -26,10 +26,9 @@ const createMockSettings = (
 ): LoadedSettings => {
   const settings = new LoadedSettings(
     {
-      settings: { ui: { customThemes: {} }, mcpServers: {}, agents: {} },
+      settings: { ui: { customThemes: {} }, agents: {} },
       originalSettings: {
         ui: { customThemes: {} },
-        mcpServers: {},
         agents: {},
       },
       path: '/system/settings.json',
@@ -42,13 +41,11 @@ const createMockSettings = (
     {
       settings: {
         ui: { customThemes: {} },
-        mcpServers: {},
         agents: { overrides: {} },
         ...userSettings,
       },
       originalSettings: {
         ui: { customThemes: {} },
-        mcpServers: {},
         agents: { overrides: {} },
         ...userSettings,
       },
@@ -57,13 +54,11 @@ const createMockSettings = (
     {
       settings: {
         ui: { customThemes: {} },
-        mcpServers: {},
         agents: { overrides: {} },
         ...workspaceSettings,
       },
       originalSettings: {
         ui: { customThemes: {} },
-        mcpServers: {},
         agents: { overrides: {} },
         ...workspaceSettings,
       },

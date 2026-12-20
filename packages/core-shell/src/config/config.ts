@@ -6,7 +6,7 @@
 
 // 摘自 core/config/config.ts，langvis 关闭此能力：Config 是宽构造空壳。
 // 类型（ConfigParameters/MCPServerConfig 等）与上游同形；方法按 cli 消费面给出
-// 语义默认值（交互开、MCP/扩展/沙箱/遥测关、模型走构造参数）。
+// 语义默认值（交互开、扩展/沙箱/遥测关、模型走构造参数）。
 // 真正的会话/模型/工具状态由 langvis 后端持有，本壳不落地。
 
 import { z } from 'zod';
@@ -21,12 +21,10 @@ import { ApprovalMode } from '../policy/types.js';
 import { coreEvents } from '../utils/events.js';
 import { GeminiClient } from '../core/client.js';
 import { ToolRegistry } from '../tools/tool-registry.js';
-import { PromptRegistry } from '../prompts/prompt-registry.js';
 import { ResourceRegistry } from '../resources/resource-registry.js';
 import { AgentRegistry } from '../agents/registry.js';
 import { SkillManager } from '../skills/skillManager.js';
 import type { HookSystem } from '../hooks/hookSystem.js';
-import type { McpClientManager } from '../tools/mcp-client-manager.js';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import { GitService } from '../services/gitService.js';
 import {
@@ -48,7 +46,6 @@ import type {
   UserTierId,
   GeminiUserTier,
   RetrieveUserQuotaResponse,
-  AdminControlsSettings,
 } from '../code_assist/types.js';
 import type { Experiments } from '../code_assist/experiments/types.js';
 
@@ -79,7 +76,6 @@ import type {
   SafetyCheckerRule,
   PolicyEngineConfig,
 } from '../policy/types.js';
-import type { MCPOAuthConfig } from '../mcp/oauth-provider.js';
 import type { AnyDeclarativeTool, AnyToolInvocation } from '../tools/tools.js';
 import type {
   AuthType,
@@ -103,12 +99,7 @@ import {
 export { DEFAULT_FILE_FILTERING_OPTIONS };
 export type { FileFilteringOptions };
 
-export type {
-  MCPOAuthConfig,
-  AnyToolInvocation,
-  AnyDeclarativeTool,
-  ConversationRecord,
-};
+export type { AnyToolInvocation, AnyDeclarativeTool, ConversationRecord };
 
 export interface AccessibilitySettings {
   screenReader?: boolean;
@@ -201,7 +192,6 @@ export interface AgentOverride {
   runConfig?: AgentRunConfig;
   enabled?: boolean;
   tools?: string[];
-  mcpServers?: Record<string, MCPServerConfig>;
 }
 
 export interface AgentSettings {
@@ -265,7 +255,6 @@ export interface GeminiCLIExtension {
   isActive: boolean;
   path: string;
   installMetadata?: ExtensionInstallMetadata;
-  mcpServers?: Record<string, MCPServerConfig>;
   contextFiles: string[];
   excludeTools?: string[];
   id: string;
@@ -312,7 +301,6 @@ export class MCPServerConfig {
     readonly includeTools?: string[],
     readonly excludeTools?: string[],
     readonly extension?: GeminiCLIExtension,
-    readonly oauth?: MCPOAuthConfig,
     readonly authProviderType?: AuthProviderType,
     readonly targetAudience?: string,
     readonly targetServiceAccount?: string,
@@ -362,11 +350,6 @@ export const ConfigSchema = z.object({
     .optional(),
 });
 
-export interface McpEnablementCallbacks {
-  isSessionDisabled: (serverId: string) => boolean;
-  isFileEnabled: (serverId: string) => Promise<boolean>;
-}
-
 export interface PolicyUpdateConfirmationRequest {
   scope: string;
   identifier: string;
@@ -397,9 +380,6 @@ export interface ConfigParameters {
   excludeTools?: string[];
   toolDiscoveryCommand?: string;
   toolCallCommand?: string;
-  mcpServerCommand?: string;
-  mcpServers?: Record<string, MCPServerConfig>;
-  mcpEnablementCallbacks?: McpEnablementCallbacks;
   userMemory?: string | HierarchicalMemory;
   geminiMdFileCount?: number;
   geminiMdFilePaths?: string[];
@@ -435,8 +415,6 @@ export interface ConfigParameters {
   extensionLoader?: ExtensionLoader;
   enabledExtensions?: string[];
   enableExtensionReloading?: boolean;
-  allowedMcpServers?: string[];
-  blockedMcpServers?: string[];
   allowedEnvironmentVariables?: string[];
   blockedEnvironmentVariables?: string[];
   enableEnvironmentVariableRedaction?: boolean;
@@ -519,7 +497,6 @@ export interface ConfigParameters {
   worktreeSettings?: WorktreeSettings;
   modelSteering?: boolean;
   onModelChange?: (model: string) => void;
-  mcpEnabled?: boolean;
   extensionsEnabled?: boolean;
   agents?: AgentSettings;
   onReload?: () => Promise<{
@@ -568,11 +545,7 @@ export class Config {
   private readonly folderTrust: boolean;
   private readonly trustedFolder: boolean | undefined;
   private readonly acpMode: boolean;
-  private readonly mcpEnabled: boolean;
   private readonly extensionsEnabled: boolean;
-  private mcpServers: Record<string, MCPServerConfig> | undefined;
-  private readonly allowedMcpServers: string[];
-  private readonly blockedMcpServers: string[];
   private readonly sandbox: SandboxConfig | undefined;
   private readonly checkpointing: boolean;
   private readonly proxy: string | undefined;
@@ -648,11 +621,9 @@ export class Config {
 
   private initialized = false;
   private hookSystem?: HookSystem;
-  private mcpClientManager?: McpClientManager;
   private agentRegistry?: AgentRegistry;
   private skillManager?: SkillManager;
   private _toolRegistry?: ToolRegistry;
-  private _promptRegistry?: PromptRegistry;
   private _resourceRegistry?: ResourceRegistry;
   private _messageBus?: MessageBus;
   private _geminiClient?: GeminiClient;
@@ -662,7 +633,6 @@ export class Config {
   private readonly fileExclusions: FileExclusions;
   private gitService?: GitService;
   private terminalBackground: string | undefined;
-  private remoteAdminSettings: AdminControlsSettings | undefined;
   private approvedPlanPath: string | undefined;
   private latestApiRequest: GenerateContentParameters | undefined;
   private fallbackModelHandler?: FallbackModelHandler;
@@ -727,11 +697,7 @@ export class Config {
     this.folderTrust = params.folderTrust ?? false;
     this.trustedFolder = params.trustedFolder;
     this.acpMode = params.acpMode ?? false;
-    this.mcpEnabled = params.mcpEnabled ?? false;
     this.extensionsEnabled = params.extensionsEnabled ?? false;
-    this.mcpServers = params.mcpServers;
-    this.allowedMcpServers = params.allowedMcpServers ?? [];
-    this.blockedMcpServers = params.blockedMcpServers ?? [];
     this.sandbox = params.sandbox;
     this.checkpointing = params.checkpointing ?? false;
     this.proxy = params.proxy;
@@ -857,13 +823,6 @@ export class Config {
     return this._toolRegistry;
   }
 
-  get promptRegistry(): PromptRegistry {
-    if (!this._promptRegistry) {
-      this._promptRegistry = new PromptRegistry();
-    }
-    return this._promptRegistry;
-  }
-
   get resourceRegistry(): ResourceRegistry {
     if (!this._resourceRegistry) {
       this._resourceRegistry = new ResourceRegistry();
@@ -934,14 +893,6 @@ export class Config {
 
   setLatestApiRequest(req: GenerateContentParameters): void {
     this.latestApiRequest = req;
-  }
-
-  getRemoteAdminSettings(): AdminControlsSettings | undefined {
-    return this.remoteAdminSettings;
-  }
-
-  setRemoteAdminSettings(settings: AdminControlsSettings | undefined): void {
-    this.remoteAdminSettings = settings;
   }
 
   shouldLoadMemoryFromIncludeDirectories(): boolean {
@@ -1136,10 +1087,6 @@ export class Config {
     return this.toolRegistry;
   }
 
-  getPromptRegistry(): PromptRegistry {
-    return this.promptRegistry;
-  }
-
   getSkillManager(): SkillManager {
     if (!this.skillManager) {
       this.skillManager = new SkillManager();
@@ -1213,48 +1160,12 @@ export class Config {
     return undefined;
   }
 
-  getMcpServerCommand(): string | undefined {
-    return undefined;
-  }
-
-  getMcpServers(): Record<string, MCPServerConfig> | undefined {
-    return this.mcpServers;
-  }
-
-  getMcpEnabled(): boolean {
-    return this.mcpEnabled;
-  }
-
-  getMcpEnablementCallbacks(): McpEnablementCallbacks | undefined {
-    return undefined;
-  }
-
   getExtensionsEnabled(): boolean {
     return this.extensionsEnabled;
   }
 
   getExtensionRegistryURI(): string | undefined {
     return this.extensionRegistryURI;
-  }
-
-  getMcpClientManager(): McpClientManager | undefined {
-    return this.mcpClientManager;
-  }
-
-  setUserInteractedWithMcp(): void {}
-
-  getLastMcpError(_serverName: string): string | undefined {
-    return undefined;
-  }
-
-  emitMcpDiagnostic(..._args: unknown[]): void {}
-
-  getAllowedMcpServers(): string[] | undefined {
-    return this.allowedMcpServers.length ? this.allowedMcpServers : undefined;
-  }
-
-  getBlockedMcpServers(): string[] | undefined {
-    return this.blockedMcpServers.length ? this.blockedMcpServers : undefined;
   }
 
   get sanitizationConfig(): EnvironmentSanitizationConfig {
@@ -1266,15 +1177,9 @@ export class Config {
     };
   }
 
-  setMcpServers(mcpServers: Record<string, MCPServerConfig>): void {
-    this.mcpServers = mcpServers;
-  }
-
   getUserMemory(): string | HierarchicalMemory {
     return this.userMemory;
   }
-
-  async refreshMcpContext(): Promise<void> {}
 
   setUserMemory(newUserMemory: string | HierarchicalMemory): void {
     this.userMemory = newUserMemory;
@@ -1562,8 +1467,6 @@ export class Config {
   getAcpMode(): boolean {
     return this.acpMode;
   }
-
-  async waitForMcpInit(): Promise<void> {}
 
   getListExtensions(): boolean {
     return this.listExtensions;

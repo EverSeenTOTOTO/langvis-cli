@@ -124,7 +124,6 @@ import {
 import { relaunchApp } from '../utils/processUtils.js';
 import type { SessionInfo } from '../utils/sessionUtils.js';
 import { useMessageQueue } from './hooks/useMessageQueue.js';
-import { useMcpStatus } from './hooks/useMcpStatus.js';
 import { useApprovalModeIndicator } from './hooks/useApprovalModeIndicator.js';
 import { useSessionStats } from './contexts/SessionContext.js';
 import { useGitBranchName } from './hooks/useGitBranchName.js';
@@ -1021,8 +1020,6 @@ export const AppContainer = (props: AppContainerProps) => {
     ],
   );
 
-  const { isMcpReady } = useMcpStatus(config);
-
   const isCompressing = useMemo(
     () =>
       pendingHistoryItems.some(
@@ -1042,7 +1039,6 @@ export const AppContainer = (props: AppContainerProps) => {
     isConfigInitialized,
     streamingState,
     submitQuery,
-    isMcpReady,
     isCompressing,
   });
 
@@ -1137,10 +1133,9 @@ export const AppContainer = (props: AppContainerProps) => {
         return;
       }
 
-      const isMcpOrConfigReady = isConfigInitialized && isMcpReady;
       if (
         (isSlash && isConfigInitialized) ||
-        (!isCompressing && isIdle && isMcpOrConfigReady)
+        (!isCompressing && isIdle && isConfigInitialized)
       ) {
         if (!isSlash) {
           const permissions = await checkPermissions(submittedValue, config);
@@ -1163,18 +1158,10 @@ export const AppContainer = (props: AppContainerProps) => {
         }
         void submitQuery(submittedValue);
       } else {
-        // Check messageQueue.length === 0 to only notify on the first queued item
-        if (
-          isIdle &&
-          !isCompressing &&
-          !isMcpOrConfigReady &&
-          messageQueue.length === 0
-        ) {
+        if (isIdle && !isCompressing && !isConfigInitialized) {
           coreEvents.emitFeedback(
             'info',
-            !isConfigInitialized
-              ? 'Initializing... Prompts will be queued.'
-              : 'Waiting for MCP servers to initialize... Slash commands are still available and prompts will be queued.',
+            'Initializing... Prompts will be queued.',
           );
         }
         addMessage(submittedValue);
@@ -1187,10 +1174,8 @@ export const AppContainer = (props: AppContainerProps) => {
       submitQuery,
       handleSlashCommand,
       slashCommands,
-      isMcpReady,
       streamingState,
       isCompressing,
-      messageQueue.length,
       pendingHistoryItems,
       config,
       constrainHeight,
@@ -2015,7 +2000,6 @@ export const AppContainer = (props: AppContainerProps) => {
       !isConfigInitialized ||
       !config.isModelSteeringEnabled() ||
       streamingState !== StreamingState.Idle ||
-      !isMcpReady ||
       isToolAwaitingConfirmation(pendingHistoryItems)
     ) {
       return;
@@ -2031,7 +2015,6 @@ export const AppContainer = (props: AppContainerProps) => {
     config,
     historyManager,
     isConfigInitialized,
-    isMcpReady,
     streamingState,
     submitQuery,
     consumePendingHints,
@@ -2361,15 +2344,6 @@ export const AppContainer = (props: AppContainerProps) => {
       onHintClear: () => {},
       onHintSubmit: () => {},
       handleRestart: async () => {
-        if (process.send) {
-          const remoteSettings = config.getRemoteAdminSettings();
-          if (remoteSettings) {
-            process.send({
-              type: 'admin-settings-update',
-              settings: remoteSettings,
-            });
-          }
-        }
         await relaunchApp();
       },
       handleNewAgentsSelect: async (choice: NewAgentsChoice) => {

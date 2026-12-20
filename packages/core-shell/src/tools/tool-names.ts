@@ -236,15 +236,65 @@ export function getToolAliases(name: string): string[] {
 /** Prefix used for tools discovered via the tool DiscoveryCommand. */
 export const DISCOVERED_TOOL_PREFIX = 'discovered_tool_';
 
+/** MCP 工具的限定名前缀（`mcp_{server}_{tool}`）；MCP 客户端已删，只留名字规则给策略与校验用。 */
+export const MCP_QUALIFIED_NAME_SEPARATOR = '_';
+export const MCP_TOOL_PREFIX = 'mcp_';
+
+export function isMcpToolName(name: string): boolean {
+  return name.startsWith(MCP_TOOL_PREFIX);
+}
+
+export function parseMcpToolName(name: string): {
+  serverName?: string;
+  toolName?: string;
+} {
+  if (!isMcpToolName(name)) {
+    return {};
+  }
+  const match = name.slice(MCP_TOOL_PREFIX.length).match(/^([^_]+)_(.+)$/);
+  if (match) {
+    return {
+      serverName: match[1],
+      toolName: match[2],
+    };
+  }
+  return {};
+}
+
+export interface McpToolAnnotation extends Record<string, unknown> {
+  _serverName: string;
+}
+
+export function isMcpToolAnnotation(
+  annotation: unknown,
+): annotation is McpToolAnnotation {
+  if (typeof annotation !== 'object' || annotation === null) {
+    return false;
+  }
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+  const record = annotation as Record<string, unknown>;
+  const serverName: unknown = record['_serverName'];
+  return typeof serverName === 'string';
+}
+
+export function formatMcpToolName(
+  serverName: string,
+  toolName?: string,
+): string {
+  if (serverName === '*' && (toolName === undefined || toolName === '*')) {
+    return `${MCP_TOOL_PREFIX}*`;
+  } else if (serverName === '*') {
+    return `${MCP_TOOL_PREFIX}*_${toolName}`;
+  } else if (toolName === undefined || toolName === '*') {
+    return `${MCP_TOOL_PREFIX}${serverName}_*`;
+  } else {
+    return `${MCP_TOOL_PREFIX}${serverName}_${toolName}`;
+  }
+}
+
 /**
  * List of all built-in tool names.
  */
-import {
-  isMcpToolName,
-  parseMcpToolName,
-  MCP_TOOL_PREFIX,
-} from './mcp-tool.js';
-
 export const ALL_BUILTIN_TOOL_NAMES = [
   GLOB_TOOL_NAME,
   WRITE_TODOS_TOOL_NAME,

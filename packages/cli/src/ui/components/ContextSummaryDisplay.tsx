@@ -7,15 +7,13 @@
 import type React from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
-import { type IdeContext, type MCPServerConfig } from '@google/gemini-cli-core';
+import { type IdeContext } from '@google/gemini-cli-core';
 import { Command } from '../key/keyMatchers.js';
 import { formatCommand } from '../key/keybindingUtils.js';
 
 interface ContextSummaryDisplayProps {
   geminiMdFileCount: number;
   contextFileNames: string[];
-  mcpServers?: Record<string, MCPServerConfig>;
-  blockedMcpServers?: Array<{ name: string; extensionName: string }>;
   ideContext?: IdeContext;
   skillCount: number;
   backgroundProcessCount?: number;
@@ -24,20 +22,14 @@ interface ContextSummaryDisplayProps {
 export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
   geminiMdFileCount,
   contextFileNames,
-  mcpServers,
-  blockedMcpServers,
   ideContext,
   skillCount,
   backgroundProcessCount = 0,
 }) => {
-  const mcpServerCount = Object.keys(mcpServers || {}).length;
-  const blockedMcpServerCount = blockedMcpServers?.length || 0;
   const openFileCount = ideContext?.workspaceState?.openFiles?.length ?? 0;
 
   if (
     geminiMdFileCount === 0 &&
-    mcpServerCount === 0 &&
-    blockedMcpServerCount === 0 &&
     openFileCount === 0 &&
     skillCount === 0 &&
     backgroundProcessCount === 0
@@ -65,28 +57,6 @@ export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
     }`;
   })();
 
-  const mcpText = (() => {
-    if (mcpServerCount === 0 && blockedMcpServerCount === 0) {
-      return '';
-    }
-
-    const parts = [];
-    if (mcpServerCount > 0) {
-      parts.push(
-        `${mcpServerCount} MCP server${mcpServerCount > 1 ? 's' : ''}`,
-      );
-    }
-
-    if (blockedMcpServerCount > 0) {
-      let blockedText = `${blockedMcpServerCount} Blocked`;
-      if (mcpServerCount === 0) {
-        blockedText += ` MCP server${blockedMcpServerCount > 1 ? 's' : ''}`;
-      }
-      parts.push(blockedText);
-    }
-    return parts.join(', ');
-  })();
-
   const skillText = (() => {
     if (skillCount === 0) {
       return '';
@@ -106,7 +76,6 @@ export const ContextSummaryDisplay: React.FC<ContextSummaryDisplayProps> = ({
   const summaryParts = [
     openFilesText,
     geminiMdText,
-    mcpText,
     skillText,
     backgroundText,
   ].filter(Boolean);

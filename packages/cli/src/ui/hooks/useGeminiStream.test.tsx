@@ -50,7 +50,6 @@ import {
   coreEvents,
   CoreEvent,
   SHELL_TOOL_NAME,
-  MCPDiscoveryState,
   GeminiCliOperation,
   getPlanModeExitMessage,
   UPDATE_TOPIC_TOOL_NAME,
@@ -303,11 +302,6 @@ describe('useGeminiStream', () => {
     return clientInstance;
   });
 
-  const mockMcpClientManager = {
-    getDiscoveryState: vi.fn().mockReturnValue(MCPDiscoveryState.COMPLETED),
-    getMcpServerCount: vi.fn().mockReturnValue(0),
-  };
-
   const mockConfig: Config = {
     apiKey: 'test-api-key',
     model: 'gemini-pro',
@@ -337,7 +331,6 @@ describe('useGeminiStream', () => {
     getProjectRoot: vi.fn(() => '/test/dir'),
     getCheckpointingEnabled: vi.fn(() => false),
     getGeminiClient: mockGetGeminiClient,
-    getMcpClientManager: () => mockMcpClientManager as any,
     getApprovalMode: vi.fn(() => ApprovalMode.DEFAULT),
     getUsageStatisticsEnabled: () => true,
     getDebugMode: () => false,

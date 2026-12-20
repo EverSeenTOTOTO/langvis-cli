@@ -32,9 +32,6 @@ import {
   SimpleExtensionLoader,
   getLangvisModelDefinitions,
   resolveToRealPath,
-  applyAdminAllowlist,
-  applyRequiredServers,
-  getAdminBlockedMcpServersMessage,
   getProjectRootForWorktree,
   isGeminiWorktree,
   getSafeGitEnv,
@@ -559,7 +556,6 @@ export interface LoadCliConfigOptions {
   };
   worktreeSettings?: WorktreeSettings;
   skipExtensions?: boolean;
-  loadedSettings?: LoadedSettings;
 }
 
 export async function loadCliConfig(
@@ -572,7 +568,6 @@ export async function loadCliConfig(
     cwd = process.cwd(),
     projectHooks,
     skipExtensions: _skipExtensions = false,
-    loadedSettings,
   } = options;
   const debugMode = isDebugMode(argv);
 
@@ -778,10 +773,6 @@ export async function loadCliConfig(
       allowed: allowedTools,
       exclude: excludeTools,
     },
-    mcp: {
-      ...settings.mcp,
-      allowed: argv.allowedMcpServerNames ?? settings.mcp?.allowed,
-    },
     policyPaths: (argv.policy ?? settings.policyPaths)?.map((p) =>
       resolvePath(p),
     ),
@@ -828,48 +819,8 @@ export async function loadCliConfig(
 
   const ptyInfo = await getPty();
 
-  const mcpEnabled = settings.admin?.mcp?.enabled ?? true;
   const extensionsEnabled = settings.admin?.extensions?.enabled ?? true;
   const adminSkillsEnabled = settings.admin?.skills?.enabled ?? true;
-
-  // langvis 裁剪：MCP 关闭——enablement 回调为空。
-  const mcpEnablementCallbacks = undefined;
-
-  const adminAllowlist = settings.admin?.mcp?.config;
-  let mcpServerCommand = mcpEnabled ? settings.mcp?.serverCommand : undefined;
-  let mcpServers = mcpEnabled ? settings.mcpServers : {};
-
-  if (mcpEnabled && adminAllowlist && Object.keys(adminAllowlist).length > 0) {
-    const result = applyAdminAllowlist(mcpServers, adminAllowlist);
-    mcpServers = result.mcpServers;
-    mcpServerCommand = undefined;
-
-    if (result.blockedServerNames && result.blockedServerNames.length > 0) {
-      const message = getAdminBlockedMcpServersMessage(
-        result.blockedServerNames,
-      );
-      coreEvents.emitConsoleLog('warn', message);
-    }
-  }
-
-  // Apply admin-required MCP servers (injected regardless of allowlist)
-  if (mcpEnabled) {
-    const requiredMcpConfig = settings.admin?.mcp?.requiredConfig;
-    if (requiredMcpConfig && Object.keys(requiredMcpConfig).length > 0) {
-      const requiredResult = applyRequiredServers(
-        mcpServers ?? {},
-        requiredMcpConfig,
-      );
-      mcpServers = requiredResult.mcpServers;
-
-      if (requiredResult.requiredServerNames.length > 0) {
-        coreEvents.emitConsoleLog(
-          'info',
-          `Admin-required MCP servers injected: ${requiredResult.requiredServerNames.join(', ')}`,
-        );
-      }
-    }
-  }
 
   let clientName: string | undefined = undefined;
   if (isAcpMode) {
@@ -928,26 +879,9 @@ export async function loadCliConfig(
     excludeTools,
     toolDiscoveryCommand: settings.tools?.discoveryCommand,
     toolCallCommand: settings.tools?.callCommand,
-    mcpServerCommand,
-    mcpServers,
-    mcpEnablementCallbacks,
-    mcpEnabled,
     extensionsEnabled,
     agents: settings.agents,
     adminSkillsEnabled,
-    allowedMcpServers: mcpEnabled
-      ? (argv.allowedMcpServerNames ??
-        (loadedSettings
-          ? loadedSettings.getConsolidatedAllowedMcpServers()
-          : settings.mcp?.allowed))
-      : undefined,
-    blockedMcpServers: mcpEnabled
-      ? argv.allowedMcpServerNames
-        ? undefined
-        : loadedSettings
-          ? loadedSettings.getConsolidatedExcludedMcpServers()
-          : settings.mcp?.excluded
-      : undefined,
     blockedEnvironmentVariables:
       settings.security?.environmentVariableRedaction?.blocked,
     allowedEnvironmentVariables:

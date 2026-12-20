@@ -17,11 +17,7 @@ import {
   DEFAULT_MAX_TIME_MINUTES,
 } from './types.js';
 import type { A2AAuthConfig } from './auth-provider/types.js';
-import {
-  MCPServerConfig,
-  AuthProviderType,
-  type MCPOAuthConfig,
-} from '../config/config.js';
+import { MCPServerConfig, AuthProviderType } from '../config/config.js';
 import { isValidToolName } from '../tools/tool-names.js';
 import { FRONTMATTER_REGEX } from '../skills/skillLoader.js';
 import { getErrorMessage } from '../utils/errors.js';
@@ -549,32 +545,11 @@ export function markdownToAgentDefinition(
   const mcpServers: Record<string, MCPServerConfig> = {};
   if (markdown.mcp_servers) {
     for (const [name, config] of Object.entries(markdown.mcp_servers)) {
-      let authProviderType: AuthProviderType | undefined = undefined;
-      let oauth: MCPOAuthConfig | undefined = undefined;
-
-      if (config.auth) {
-        if (config.auth.type === 'google-credentials') {
-          authProviderType = AuthProviderType.GOOGLE_CREDENTIALS;
-          oauth = {
-            enabled: true,
-            scopes: config.auth.scopes,
-          };
-        } else if (config.auth.type === 'oauth') {
-          oauth = {
-            enabled: true,
-            clientId: config.auth.client_id,
-            clientSecret: config.auth.client_secret,
-            scopes: config.auth.scopes,
-            authorizationUrl: config.auth.authorization_url,
-            tokenUrl: config.auth.token_url,
-            issuer: config.auth.issuer,
-            audiences: config.auth.audiences,
-            redirectUri: config.auth.redirect_uri,
-            tokenParamName: config.auth.token_param_name,
-            registrationUrl: config.auth.registration_url,
-          };
-        }
-      }
+      // MCP 的 OAuth 配置随 MCP 客户端一起删除；只保留认证类型标记。
+      const authProviderType =
+        config.auth?.type === 'google-credentials'
+          ? AuthProviderType.GOOGLE_CREDENTIALS
+          : undefined;
 
       mcpServers[name] = new MCPServerConfig(
         config.command,
@@ -592,7 +567,7 @@ export function markdownToAgentDefinition(
         config.include_tools,
         config.exclude_tools,
         undefined, // extension
-        oauth,
+        undefined, // oauth
         authProviderType,
       );
     }

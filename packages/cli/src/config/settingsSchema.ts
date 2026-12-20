@@ -13,9 +13,6 @@ import {
   DEFAULT_TRUNCATE_TOOL_OUTPUT_THRESHOLD,
   DEFAULT_MODEL_CONFIGS,
   EDITOR_OPTIONS,
-  AuthProviderType,
-  type MCPServerConfig,
-  type RequiredMcpServerConfig,
   type BugCommandSettings,
   type TelemetrySettings,
   type AuthType,
@@ -157,22 +154,6 @@ const pathArraySetting = (label: string, description: string) => ({
  * `as const` is crucial for TypeScript to infer the most specific types possible.
  */
 const SETTINGS_SCHEMA = {
-  // Maintained for compatibility/criticality
-  mcpServers: {
-    type: 'object',
-    label: 'MCP Servers',
-    category: 'Advanced',
-    requiresRestart: true,
-    default: {} as Record<string, MCPServerConfig>,
-    description: 'Configuration for MCP servers.',
-    showInDialog: false,
-    mergeStrategy: MergeStrategy.SHALLOW_MERGE,
-    additionalProperties: {
-      type: 'object',
-      ref: 'MCPServerConfig',
-    },
-  },
-
   policyPaths: pathArraySetting(
     'Policy Paths',
     'Additional policy files or directories to load.',
@@ -1482,47 +1463,6 @@ const SETTINGS_SCHEMA = {
     },
   },
 
-  mcp: {
-    type: 'object',
-    label: 'MCP',
-    category: 'MCP',
-    requiresRestart: true,
-    default: {},
-    description: 'Settings for Model Context Protocol (MCP) servers.',
-    showInDialog: false,
-    properties: {
-      serverCommand: {
-        type: 'string',
-        label: 'MCP Server Command',
-        category: 'MCP',
-        requiresRestart: true,
-        default: undefined as string | undefined,
-        description: 'Command to start an MCP server.',
-        showInDialog: false,
-      },
-      allowed: {
-        type: 'array',
-        label: 'Allow MCP Servers',
-        category: 'MCP',
-        requiresRestart: true,
-        default: undefined as string[] | undefined,
-        description: 'A list of MCP servers to allow.',
-        showInDialog: false,
-        items: { type: 'string' },
-      },
-      excluded: {
-        type: 'array',
-        label: 'Exclude MCP Servers',
-        category: 'MCP',
-        requiresRestart: true,
-        default: undefined as string[] | undefined,
-        description: 'A list of MCP servers to exclude.',
-        showInDialog: false,
-        items: { type: 'string' },
-      },
-    },
-  },
-
   useWriteTodos: {
     type: 'boolean',
     label: 'Use WriteTodos',
@@ -2374,56 +2314,6 @@ const SETTINGS_SCHEMA = {
           },
         },
       },
-      mcp: {
-        type: 'object',
-        label: 'MCP Settings',
-        category: 'Admin',
-        requiresRestart: false,
-        default: {},
-        description: 'MCP-specific admin settings.',
-        showInDialog: false,
-        mergeStrategy: MergeStrategy.REPLACE,
-        properties: {
-          enabled: {
-            type: 'boolean',
-            label: 'MCP Enabled',
-            category: 'Admin',
-            requiresRestart: false,
-            default: true,
-            description: 'If false, disallows MCP servers from being used.',
-            showInDialog: false,
-            mergeStrategy: MergeStrategy.REPLACE,
-          },
-          config: {
-            type: 'object',
-            label: 'MCP Config',
-            category: 'Admin',
-            requiresRestart: false,
-            default: {} as Record<string, MCPServerConfig>,
-            description: 'Admin-configured MCP servers (allowlist).',
-            showInDialog: false,
-            mergeStrategy: MergeStrategy.REPLACE,
-            additionalProperties: {
-              type: 'object',
-              ref: 'MCPServerConfig',
-            },
-          },
-          requiredConfig: {
-            type: 'object',
-            label: 'Required MCP Config',
-            category: 'Admin',
-            requiresRestart: false,
-            default: {} as Record<string, RequiredMcpServerConfig>,
-            description: 'Admin-required MCP servers that are always injected.',
-            showInDialog: false,
-            mergeStrategy: MergeStrategy.REPLACE,
-            additionalProperties: {
-              type: 'object',
-              ref: 'RequiredMcpServerConfig',
-            },
-          },
-        },
-      },
       skills: {
         type: 'object',
         label: 'Skills Settings',
@@ -2458,173 +2348,6 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
   string,
   SettingsJsonSchemaDefinition
 > = {
-  MCPServerConfig: {
-    type: 'object',
-    description:
-      'Definition of a Model Context Protocol (MCP) server configuration.',
-    additionalProperties: false,
-    properties: {
-      command: {
-        type: 'string',
-        description: 'Executable invoked for stdio transport.',
-      },
-      args: {
-        type: 'array',
-        description: 'Command-line arguments for the stdio transport command.',
-        items: { type: 'string' },
-      },
-      env: {
-        type: 'object',
-        description: 'Environment variables to set for the server process.',
-        additionalProperties: { type: 'string' },
-      },
-      cwd: {
-        type: 'string',
-        description: 'Working directory for the server process.',
-      },
-      url: {
-        type: 'string',
-        description:
-          'URL for SSE or HTTP transport. Use with "type" field to specify transport type.',
-      },
-      httpUrl: {
-        type: 'string',
-        description: 'Streaming HTTP transport URL.',
-      },
-      headers: {
-        type: 'object',
-        description: 'Additional HTTP headers sent to the server.',
-        additionalProperties: { type: 'string' },
-      },
-      tcp: {
-        type: 'string',
-        description: 'TCP address for websocket transport.',
-      },
-      type: {
-        type: 'string',
-        description:
-          'Transport type. Use "stdio" for local command, "sse" for Server-Sent Events, or "http" for Streamable HTTP.',
-        enum: ['stdio', 'sse', 'http'],
-      },
-      timeout: {
-        type: 'number',
-        description: 'Timeout in milliseconds for MCP requests.',
-      },
-      trust: {
-        type: 'boolean',
-        description:
-          'Marks the server as trusted. Trusted servers may gain additional capabilities.',
-      },
-      description: {
-        type: 'string',
-        description: 'Human-readable description of the server.',
-      },
-      includeTools: {
-        type: 'array',
-        description:
-          'Subset of tools that should be enabled for this server. When omitted all tools are enabled.',
-        items: { type: 'string' },
-      },
-      excludeTools: {
-        type: 'array',
-        description:
-          'Tools that should be disabled for this server even if exposed.',
-        items: { type: 'string' },
-      },
-      extension: {
-        type: 'object',
-        description:
-          'Metadata describing the langvis CLI extension that owns this MCP server.',
-        additionalProperties: { type: ['string', 'boolean', 'number'] },
-      },
-      oauth: {
-        type: 'object',
-        description: 'OAuth configuration for authenticating with the server.',
-        additionalProperties: true,
-      },
-      authProviderType: {
-        type: 'string',
-        description:
-          'Authentication provider used for acquiring credentials (for example `dynamic_discovery`).',
-        enum: Object.values(AuthProviderType),
-      },
-      targetAudience: {
-        type: 'string',
-        description:
-          'OAuth target audience (CLIENT_ID.apps.googleusercontent.com).',
-      },
-      targetServiceAccount: {
-        type: 'string',
-        description:
-          'Service account email to impersonate (name@project.iam.gserviceaccount.com).',
-      },
-    },
-  },
-  RequiredMcpServerConfig: {
-    type: 'object',
-    description:
-      'Admin-required MCP server configuration (remote transports only).',
-    additionalProperties: false,
-    properties: {
-      url: {
-        type: 'string',
-        description: 'URL for the required MCP server.',
-      },
-      type: {
-        type: 'string',
-        description: 'Transport type for the required server.',
-        enum: ['sse', 'http'],
-      },
-      headers: {
-        type: 'object',
-        description: 'Additional HTTP headers sent to the server.',
-        additionalProperties: { type: 'string' },
-      },
-      timeout: {
-        type: 'number',
-        description: 'Timeout in milliseconds for MCP requests.',
-      },
-      trust: {
-        type: 'boolean',
-        description:
-          'Marks the server as trusted. Defaults to true for admin-required servers.',
-      },
-      description: {
-        type: 'string',
-        description: 'Human-readable description of the server.',
-      },
-      includeTools: {
-        type: 'array',
-        description: 'Subset of tools enabled for this server.',
-        items: { type: 'string' },
-      },
-      excludeTools: {
-        type: 'array',
-        description: 'Tools disabled for this server.',
-        items: { type: 'string' },
-      },
-      oauth: {
-        type: 'object',
-        description: 'OAuth configuration for authenticating with the server.',
-        additionalProperties: true,
-      },
-      authProviderType: {
-        type: 'string',
-        description: 'Authentication provider used for acquiring credentials.',
-        enum: Object.values(AuthProviderType),
-      },
-      targetAudience: {
-        type: 'string',
-        description:
-          'OAuth target audience (CLIENT_ID.apps.googleusercontent.com).',
-      },
-      targetServiceAccount: {
-        type: 'string',
-        description:
-          'Service account email to impersonate (name@project.iam.gserviceaccount.com).',
-      },
-    },
-  },
   TelemetrySettings: {
     type: 'object',
     description: 'Telemetry configuration for langvis CLI.',

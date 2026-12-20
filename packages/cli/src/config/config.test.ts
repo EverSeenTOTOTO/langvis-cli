@@ -916,40 +916,6 @@ describe('loadCliConfig', () => {
   });
 });
 
-describe('mergeMcpServers', () => {
-  it('should not modify the original settings object', async () => {
-    const settings = createTestMergedSettings({
-      mcpServers: {
-        'test-server': {
-          url: 'http://localhost:8080',
-        },
-      },
-    });
-
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-      {
-        path: '/path/to/ext1',
-        name: 'ext1',
-        id: 'ext1-id',
-
-        version: '1.0.0',
-        mcpServers: {
-          'ext1-server': {
-            url: 'http://localhost:8081',
-          },
-        },
-        contextFiles: [],
-        isActive: true,
-      },
-    ]);
-    const originalSettings = JSON.parse(JSON.stringify(settings));
-    process.argv = ['node', 'script.js'];
-    const argv = await parseArguments(createTestMergedSettings());
-    await loadCliConfig(settings, 'test-session', argv);
-    expect(settings).toEqual(originalSettings);
-  });
-});
-
 describe('mergeExcludeTools', () => {
   it('merges settings excludeTools with extra excludes', () => {
     const result = mergeExcludeTools(

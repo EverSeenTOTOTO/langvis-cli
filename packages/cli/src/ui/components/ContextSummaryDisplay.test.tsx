@@ -34,7 +34,6 @@ describe('<ContextSummaryDisplay />', () => {
   const baseProps = {
     geminiMdFileCount: 0,
     contextFileNames: [],
-    mcpServers: {},
     ideContext: {
       workspaceState: {
         openFiles: [],
@@ -48,7 +47,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       geminiMdFileCount: 1,
       contextFileNames: ['GEMINI.md'],
-      mcpServers: { 'test-server': { command: 'test' } },
       ideContext: {
         workspaceState: {
           openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
@@ -65,7 +63,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       geminiMdFileCount: 1,
       contextFileNames: ['GEMINI.md'],
-      mcpServers: { 'test-server': { command: 'test' } },
       ideContext: {
         workspaceState: {
           openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
@@ -82,7 +79,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       geminiMdFileCount: 0,
       contextFileNames: [],
-      mcpServers: {},
       skillCount: 0,
       ideContext: {
         workspaceState: {

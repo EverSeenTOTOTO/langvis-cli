@@ -14,10 +14,8 @@ import type { LoadedSettings } from '../../config/settings.js';
 import { MessageType } from '../types.js';
 import { BuiltinCommandLoader } from '../../services/BuiltinCommandLoader.js';
 import { FileCommandLoader } from '../../services/FileCommandLoader.js';
-import { McpPromptLoader } from '../../services/McpPromptLoader.js';
 import {
   SlashCommandStatus,
-  MCPDiscoveryState,
   makeFakeConfig,
   coreEvents,
   type GeminiClient,
@@ -27,14 +25,12 @@ const {
   logSlashCommand,
   mockBuiltinLoadCommands,
   mockFileLoadCommands,
-  mockMcpLoadCommands,
   mockIdeClientGetInstance,
   mockUseAlternateBuffer,
 } = vi.hoisted(() => ({
   logSlashCommand: vi.fn(),
   mockBuiltinLoadCommands: vi.fn().mockResolvedValue([]),
   mockFileLoadCommands: vi.fn().mockResolvedValue([]),
-  mockMcpLoadCommands: vi.fn().mockResolvedValue([]),
   mockIdeClientGetInstance: vi.fn().mockResolvedValue({
     addStatusChangeListener: vi.fn(),
     removeStatusChangeListener: vi.fn(),
@@ -89,12 +85,6 @@ vi.mock('../../services/FileCommandLoader.js', () => ({
   })),
 }));
 
-vi.mock('../../services/McpPromptLoader.js', () => ({
-  McpPromptLoader: vi.fn(() => ({
-    loadCommands: mockMcpLoadCommands,
-  })),
-}));
-
 vi.mock('../contexts/SessionContext.js', () => ({
   useSessionStats: vi.fn(() => ({ stats: {} })),
 }));
@@ -137,7 +127,6 @@ describe('useSlashCommandProcessor', () => {
     vi.mocked(BuiltinCommandLoader).mockClear();
     mockBuiltinLoadCommands.mockResolvedValue([]);
     mockFileLoadCommands.mockResolvedValue([]);
-    mockMcpLoadCommands.mockResolvedValue([]);
     mockUseAlternateBuffer.mockReturnValue(false);
     mockIdeClientGetInstance.mockResolvedValue({
       addStatusChangeListener: vi.fn(),
@@ -158,7 +147,6 @@ describe('useSlashCommandProcessor', () => {
     options: {
       builtinCommands?: SlashCommand[];
       fileCommands?: SlashCommand[];
-      mcpCommands?: SlashCommand[];
       setIsProcessing?: (isProcessing: boolean) => void;
       refreshStatic?: () => void;
       openAgentConfigDialog?: (
@@ -171,7 +159,6 @@ describe('useSlashCommandProcessor', () => {
     const {
       builtinCommands = [],
       fileCommands = [],
-      mcpCommands = [],
       setIsProcessing = vi.fn(),
       refreshStatic = vi.fn(),
       openAgentConfigDialog = vi.fn(),
@@ -179,7 +166,6 @@ describe('useSlashCommandProcessor', () => {
 
     mockBuiltinLoadCommands.mockResolvedValue(Object.freeze(builtinCommands));
     mockFileLoadCommands.mockResolvedValue(Object.freeze(fileCommands));
-    mockMcpLoadCommands.mockResolvedValue(Object.freeze(mcpCommands));
 
     let result!: { current: ReturnType<typeof useSlashCommandProcessor> };
     let unmount!: () => void;
@@ -291,7 +277,6 @@ describe('useSlashCommandProcessor', () => {
       await setupProcessorHook();
       expect(BuiltinCommandLoader).toHaveBeenCalledWith(mockConfig);
       expect(FileCommandLoader).toHaveBeenCalledWith(mockConfig);
-      expect(McpPromptLoader).toHaveBeenCalledWith(mockConfig);
     });
 
     it('should call loadCommands and populate state after mounting', async () => {
@@ -307,7 +292,6 @@ describe('useSlashCommandProcessor', () => {
       expect(result.current.slashCommands?.[0]?.name).toBe('test');
       expect(mockBuiltinLoadCommands).toHaveBeenCalledTimes(1);
       expect(mockFileLoadCommands).toHaveBeenCalledTimes(1);
-      expect(mockMcpLoadCommands).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -327,36 +311,6 @@ describe('useSlashCommandProcessor', () => {
       expect(handled!).toBe(false);
       // Should not add anything to history (the regular flow will handle it)
       expect(mockAddItem).not.toHaveBeenCalled();
-    });
-
-    it('should show MCP loading warning for unknown commands when MCP is loading', async () => {
-      vi.spyOn(mockConfig, 'getMcpClientManager').mockReturnValue({
-        getDiscoveryState: () => MCPDiscoveryState.IN_PROGRESS,
-      } as ReturnType<typeof mockConfig.getMcpClientManager>);
-
-      const result = await setupProcessorHook();
-      await waitFor(() => expect(result.current.slashCommands).toBeDefined());
-
-      let handled: Awaited<
-        ReturnType<typeof result.current.handleSlashCommand>
-      >;
-      await act(async () => {
-        handled = await result.current.handleSlashCommand('/mcp-command');
-      });
-
-      // When MCP is loading, should handle the command (show warning)
-      expect(handled!).not.toBe(false);
-      // Should add user input and error message to history
-      expect(mockAddItem).toHaveBeenCalledWith(
-        { type: MessageType.USER, text: '/mcp-command' },
-        expect.any(Number),
-      );
-      expect(mockAddItem).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: MessageType.ERROR,
-        }),
-        expect.any(Number),
-      );
     });
 
     it('should display help for a parent command invoked without a subcommand', async () => {
@@ -775,40 +729,6 @@ describe('useSlashCommandProcessor', () => {
 
       expect(mockAddItem).toHaveBeenCalledWith(
         { type: MessageType.USER, text: '/filecmd' },
-        expect.any(Number),
-      );
-    });
-
-    it('should handle "submit_prompt" action returned from a mcp-based command', async () => {
-      const mcpCommand = createTestCommand(
-        {
-          name: 'mcpcmd',
-          description: 'A command from mcp',
-          action: async () => ({
-            type: 'submit_prompt',
-            content: [{ text: 'The actual prompt from the mcp command.' }],
-          }),
-        },
-        CommandKind.MCP_PROMPT,
-      );
-
-      const result = await setupProcessorHook({
-        mcpCommands: [mcpCommand],
-      });
-      await waitFor(() => expect(result.current.slashCommands).toHaveLength(1));
-
-      let actionResult;
-      await act(async () => {
-        actionResult = await result.current.handleSlashCommand('/mcpcmd');
-      });
-
-      expect(actionResult).toEqual({
-        type: 'submit_prompt',
-        content: [{ text: 'The actual prompt from the mcp command.' }],
-      });
-
-      expect(mockAddItem).toHaveBeenCalledWith(
-        { type: MessageType.USER, text: '/mcpcmd' },
         expect.any(Number),
       );
     });
