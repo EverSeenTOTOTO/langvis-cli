@@ -157,7 +157,7 @@ function getFileOpData(
     <DiffRenderer
       diffContent={diff.fileDiff}
       filename={diff.fileName}
-      terminalWidth={terminalWidth - PAYLOAD_MARGIN_LEFT}
+      terminalWidth={Math.max(0, (terminalWidth || 0) - PAYLOAD_MARGIN_LEFT)}
       availableTerminalHeight={availableTerminalHeight}
       disableColor={status === CoreToolCallStatus.Cancelled}
     />
