@@ -119,7 +119,6 @@ import { useMessageQueue } from './hooks/useMessageQueue.js';
 import { useApprovalModeIndicator } from './hooks/useApprovalModeIndicator.js';
 import { useSessionStats } from './contexts/SessionContext.js';
 import { useGitBranchName } from './hooks/useGitBranchName.js';
-import { useConfirmUpdateRequests } from './hooks/useConfirmUpdateRequests.js';
 import { ShellFocusContext } from './contexts/ShellFocusContext.js';
 import { useSessionBrowser } from './hooks/useSessionBrowser.js';
 import { useSessionResume } from './hooks/useSessionResume.js';
@@ -153,13 +152,6 @@ import {
   isToolAwaitingConfirmation,
   getAllToolCalls,
 } from './utils/historyUtils.js';
-
-// langvis 裁剪：extension 体系移除——更新态恒空。模块级常量保持身份稳定：
-// 每渲染 new Map() 会让 commandContext 的 memo 持续失效，级联重置 slash 补全的翻页导航。
-const EMPTY_EXTENSIONS_UPDATE_STATE: Map<string, never> = new Map<
-  string,
-  never
->();
 
 interface AppContainerProps {
   config: Config;
@@ -332,12 +324,6 @@ export const AppContainer = (props: AppContainerProps) => {
   );
 
   const { bannerText } = useBanner(bannerData);
-
-  // langvis 裁剪：extension 体系移除——更新态恒空，确认请求槽保留（terminal-setup 提示仍用）。
-  const { addConfirmUpdateExtensionRequest, confirmUpdateExtensionRequests } =
-    useConfirmUpdateRequests();
-  const extensionsUpdateState = EMPTY_EXTENSIONS_UPDATE_STATE;
-  const extensionsUpdateStateInternal = extensionsUpdateState;
 
   const [isPermissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
   const [permissionsDialogProps, setPermissionsDialogProps] = useState<{
@@ -668,8 +654,6 @@ export const AppContainer = (props: AppContainerProps) => {
       toggleCorgiMode: () => setCorgiMode((prev) => !prev),
       toggleVoiceMode: () => setVoiceModeEnabled((prev) => !prev),
       toggleDebugProfiler,
-      dispatchExtensionStateUpdate: () => undefined,
-      addConfirmUpdateExtensionRequest,
       toggleBackgroundTasks: () => {
         toggleBackgroundTasksRef.current();
         if (!isBackgroundTaskVisibleRef.current) {
@@ -697,7 +681,6 @@ export const AppContainer = (props: AppContainerProps) => {
       setDebugMessage,
       setCorgiMode,
       openPermissionsDialog,
-      addConfirmUpdateExtensionRequest,
       toggleDebugProfiler,
       setShortcutsHelpVisible,
       stableSetText,
@@ -720,7 +703,6 @@ export const AppContainer = (props: AppContainerProps) => {
     toggleVimEnabled,
     setIsProcessing,
     slashCommandActions,
-    extensionsUpdateStateInternal,
     isConfigInitialized,
     setBannerVisible,
     setCustomDialog,
@@ -1771,7 +1753,6 @@ export const AppContainer = (props: AppContainerProps) => {
     !!commandConfirmationRequest ||
     !!permissionConfirmationRequest ||
     !!customDialog ||
-    confirmUpdateExtensionRequests.length > 0 ||
     !!loopDetectionConfirmationRequest ||
     isThemeDialogOpen ||
     isSettingsDialogOpen ||
@@ -1788,15 +1769,12 @@ export const AppContainer = (props: AppContainerProps) => {
     [pendingHistoryItems],
   );
 
-  const hasConfirmUpdateExtensionRequests =
-    confirmUpdateExtensionRequests.length > 0;
   const hasLoopDetectionConfirmationRequest =
     !!loopDetectionConfirmationRequest;
 
   const hasPendingActionRequired =
     hasPendingToolConfirmation ||
     !!commandConfirmationRequest ||
-    hasConfirmUpdateExtensionRequests ||
     hasLoopDetectionConfirmationRequest ||
     !!customDialog;
 
@@ -1884,7 +1862,6 @@ export const AppContainer = (props: AppContainerProps) => {
     pendingHistoryItems,
     commandConfirmationRequest,
     permissionConfirmationRequest,
-    hasConfirmUpdateExtensionRequests,
     hasLoopDetectionConfirmationRequest,
   });
 
@@ -2020,7 +1997,6 @@ export const AppContainer = (props: AppContainerProps) => {
       pendingSlashCommandHistoryItems,
       commandContext,
       commandConfirmationRequest,
-      confirmUpdateExtensionRequests,
       loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
       geminiMdFileCount,
@@ -2074,7 +2050,6 @@ export const AppContainer = (props: AppContainerProps) => {
       mainControlsRef,
       rootUiRef,
       isRestarting,
-      extensionsUpdateState,
       activePtyId,
       backgroundTaskCount,
       isBackgroundTaskVisible,
@@ -2121,7 +2096,6 @@ export const AppContainer = (props: AppContainerProps) => {
       pendingSlashCommandHistoryItems,
       commandContext,
       commandConfirmationRequest,
-      confirmUpdateExtensionRequests,
       loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
       geminiMdFileCount,
@@ -2175,7 +2149,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isRestarting,
       currentModel,
       conversationUsage,
-      extensionsUpdateState,
       activePtyId,
       backgroundTaskCount,
       isBackgroundTaskVisible,

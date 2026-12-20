@@ -29,7 +29,6 @@ import {
   getAdminErrorMessage,
   isHeadlessMode,
   Config,
-  SimpleExtensionLoader,
   getLangvisModelDefinitions,
   resolveToRealPath,
   getProjectRootForWorktree,
@@ -549,7 +548,6 @@ export function isDebugMode(argv: CliArgs): boolean {
 export interface LoadCliConfigOptions {
   cwd?: string;
   worktreeSettings?: WorktreeSettings;
-  skipExtensions?: boolean;
 }
 
 export async function loadCliConfig(
@@ -558,8 +556,7 @@ export async function loadCliConfig(
   argv: CliArgs,
   options: LoadCliConfigOptions = {},
 ): Promise<Config> {
-  const { cwd = process.cwd(), skipExtensions: _skipExtensions = false } =
-    options;
+  const { cwd = process.cwd() } = options;
   const debugMode = isDebugMode(argv);
 
   const worktreeSettings =
@@ -627,21 +624,6 @@ export async function loadCliConfig(
   }
 
   // langvis 裁剪：extension 体系整体移除——不再发现/加载本地扩展。
-
-  const extensionPlanSettings = undefined;
-
-  let extensionRegistryURI =
-    process.env['GEMINI_CLI_EXTENSION_REGISTRY_URI'] ??
-    (trustedFolder ? settings.experimental?.extensionRegistryURI : undefined);
-
-  if (extensionRegistryURI && !extensionRegistryURI.startsWith('http')) {
-    extensionRegistryURI = resolveToRealPath(
-      path.resolve(cwd, resolvePath(extensionRegistryURI)),
-    );
-  }
-
-  // langvis 裁剪：extension 体系移除——空 loader 占位（Config 契约需要非空）。
-  const finalExtensionLoader = new SimpleExtensionLoader([]);
 
   const question = argv.promptInteractive || argv.prompt || '';
 
@@ -808,7 +790,6 @@ export async function loadCliConfig(
 
   const ptyInfo = await getPty();
 
-  const extensionsEnabled = settings.admin?.extensions?.enabled ?? true;
   const adminSkillsEnabled = settings.admin?.skills?.enabled ?? true;
 
   let clientName: string | undefined = undefined;
@@ -860,7 +841,6 @@ export async function loadCliConfig(
     excludeTools,
     toolDiscoveryCommand: settings.tools?.discoveryCommand,
     toolCallCommand: settings.tools?.callCommand,
-    extensionsEnabled,
     agents: settings.agents,
     adminSkillsEnabled,
     blockedEnvironmentVariables:
@@ -892,19 +872,14 @@ export async function loadCliConfig(
     bugCommand: settings.advanced?.bugCommand,
     model: resolvedModel,
 
-    listExtensions: argv.listExtensions || false,
     listSessions: argv.listSessions || false,
     deleteSession: argv.deleteSession,
-    enabledExtensions: argv.extensions,
-    extensionLoader: finalExtensionLoader,
-    extensionRegistryURI,
-    enableExtensionReloading: settings.experimental?.extensionReloading,
     enableAgents: settings.experimental?.enableAgents,
     plan: settings.general?.plan?.enabled ?? true,
     tracker: settings.experimental?.taskTracker,
     planSettings: settings.general?.plan?.directory
       ? settings.general.plan
-      : (extensionPlanSettings ?? settings.general?.plan),
+      : settings.general?.plan,
     enableEventDrivenScheduler: true,
     skillsSupport: settings.skills?.enabled ?? true,
     disabledSkills: settings.skills?.disabled,

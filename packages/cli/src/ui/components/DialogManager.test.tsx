@@ -49,7 +49,6 @@ describe('DialogManager', () => {
     terminalHeight: 24,
     staticExtraHeight: 0,
     terminalWidth: 80,
-    confirmUpdateExtensionRequests: [],
     isFolderTrustDialogOpen: false,
     loopDetectionConfirmationRequest: null,
     confirmationRequest: null,
@@ -82,12 +81,6 @@ describe('DialogManager', () => {
     ],
     [
       { commandConfirmationRequest: { prompt: 'foo', onConfirm: vi.fn() } },
-      'ConsentPrompt',
-    ],
-    [
-      {
-        confirmUpdateExtensionRequests: [{ prompt: 'foo', onConfirm: vi.fn() }],
-      },
       'ConsentPrompt',
     ],
     [{ isThemeDialogOpen: true }, 'ThemeDialog'],

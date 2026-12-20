@@ -10,8 +10,6 @@ import process from 'node:process';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 import type {
   Config,
-  ExtensionsStartingEvent,
-  ExtensionsStoppingEvent,
   ToolCallConfirmationDetails,
   AgentDefinition,
 } from '@google/gemini-cli-core';
@@ -23,7 +21,6 @@ import {
   SlashCommandStatus,
   ToolConfirmationOutcome,
   Storage,
-  coreEvents,
   CoreToolCallStatus,
 } from '@google/gemini-cli-core';
 import { useSessionStats } from '../contexts/SessionContext.js';
@@ -32,7 +29,6 @@ import type {
   HistoryItemWithoutId,
   SlashCommandProcessorResult,
   HistoryItem,
-  ConfirmationRequest,
   IndividualToolCallDisplay,
 } from '../types.js';
 import { MessageType } from '../types.js';
@@ -43,10 +39,6 @@ import { BuiltinCommandLoader } from '../../services/BuiltinCommandLoader.js';
 import { FileCommandLoader } from '../../services/FileCommandLoader.js';
 import { SkillCommandLoader } from '../../services/SkillCommandLoader.js';
 import { parseSlashCommand } from '../../utils/commands.js';
-import {
-  type ExtensionUpdateAction,
-  type ExtensionUpdateStatus,
-} from '../state/extensions.js';
 
 interface SlashCommandProcessorActions {
   openThemeDialog: () => void;
@@ -66,8 +58,6 @@ interface SlashCommandProcessorActions {
   toggleCorgiMode: () => void;
   toggleVoiceMode: () => void;
   toggleDebugProfiler: () => void;
-  dispatchExtensionStateUpdate: (action: ExtensionUpdateAction) => void;
-  addConfirmUpdateExtensionRequest: (request: ConfirmationRequest) => void;
   toggleBackgroundTasks: () => void;
   toggleShortcutsHelp: () => void;
   setText: (text: string) => void;
@@ -86,7 +76,6 @@ export const useSlashCommandProcessor = (
   toggleVimEnabled: () => Promise<boolean>,
   setIsProcessing: (isProcessing: boolean) => void,
   actions: SlashCommandProcessorActions,
-  extensionsUpdateState: Map<string, ExtensionUpdateStatus>,
   isConfigInitialized: boolean,
   setBannerVisible: (visible: boolean) => void,
   setCustomDialog: (dialog: React.ReactNode | null) => void,
@@ -221,10 +210,6 @@ export const useSlashCommandProcessor = (
         toggleVimEnabled,
         reloadCommands,
         openAgentConfigDialog: actions.openAgentConfigDialog,
-        extensionsUpdateState,
-        dispatchExtensionStateUpdate: actions.dispatchExtensionStateUpdate,
-        addConfirmUpdateExtensionRequest:
-          actions.addConfirmUpdateExtensionRequest,
         setConfirmationRequest,
         removeComponent: () => setCustomDialog(null),
         toggleBackgroundTasks: actions.toggleBackgroundTasks,
@@ -252,36 +237,10 @@ export const useSlashCommandProcessor = (
       toggleVimEnabled,
       sessionShellAllowlist,
       reloadCommands,
-      extensionsUpdateState,
       setBannerVisible,
       setCustomDialog,
     ],
   );
-
-  useEffect(() => {
-    if (!config) {
-      return;
-    }
-
-    // TODO: Ideally this would happen more directly inside the ExtensionLoader,
-    // but the CommandService today is not conducive to that since it isn't a
-    // long lived service but instead gets fully re-created based on reload
-    // events within this hook.
-    const extensionEventListener = (
-      _event: ExtensionsStartingEvent | ExtensionsStoppingEvent,
-    ) => {
-      // We only care once at least one extension has completed
-      // starting/stopping
-      reloadCommands();
-    };
-    coreEvents.on('extensionsStarting', extensionEventListener);
-    coreEvents.on('extensionsStopping', extensionEventListener);
-
-    return () => {
-      coreEvents.off('extensionsStarting', extensionEventListener);
-      coreEvents.off('extensionsStopping', extensionEventListener);
-    };
-  }, [config, reloadCommands]);
 
   useEffect(() => {
     const controller = new AbortController();

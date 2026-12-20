@@ -190,8 +190,6 @@ export class FileCommandLoader implements ICommandLoader {
         return 'User';
       case CommandKind.WORKSPACE_FILE:
         return 'Project';
-      case CommandKind.EXTENSION_FILE:
-        return `Extension: ${dir.extensionName || 'Unknown'}`;
       default:
         return 'Custom';
     }
@@ -224,23 +222,6 @@ export class FileCommandLoader implements ICommandLoader {
         path: storage.getProjectCommandsDir(),
         kind: CommandKind.WORKSPACE_FILE,
       });
-    }
-
-    // 3. Extension commands (processed last to detect all conflicts)
-    if (this.config && (!this.folderTrustEnabled || this.isTrustedFolder)) {
-      const activeExtensions = this.config
-        .getExtensions()
-        .filter((ext) => ext.isActive)
-        .sort((a, b) => a.name.localeCompare(b.name)); // Sort alphabetically for deterministic loading
-
-      const extensionCommandDirs = activeExtensions.map((ext) => ({
-        path: path.join(ext.path, 'commands'),
-        kind: CommandKind.EXTENSION_FILE,
-        extensionName: ext.name,
-        extensionId: ext.id,
-      }));
-
-      dirs.push(...extensionCommandDirs);
     }
 
     return dirs;

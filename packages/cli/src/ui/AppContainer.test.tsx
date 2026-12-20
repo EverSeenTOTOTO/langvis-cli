@@ -12,7 +12,6 @@ import {
   beforeEach,
   afterEach,
   type Mock,
-  type MockedObject,
 } from 'vitest';
 import { render, cleanup, persistentStateMock } from '../test-utils/render.js';
 import { waitFor } from '../test-utils/async.js';
@@ -60,20 +59,6 @@ const terminalNotificationsMocks = vi.hoisted(() => ({
     subtitle: 'Mock Subtitle',
     body: JSON.stringify(event),
   })),
-}));
-
-/** ExtensionManager 已随体系裁剪——测试旧 mock 面用空 stub 顶替。 */
-class ExtensionManager {
-  getExtensions(): unknown[] {
-    return [];
-  }
-  async loadExtensions(): Promise<void> {}
-  setRequestConsent(): void {}
-  setRequestSetting(): void {}
-}
-
-vi.mock('./hooks/useConfirmUpdateRequests.js', () => ({
-  useConfirmUpdateRequests: vi.fn(),
 }));
 
 vi.mock('@google/gemini-cli-core', async (importOriginal) => {
@@ -236,7 +221,6 @@ import { useFolderTrust } from './hooks/useFolderTrust.js';
 import { useMessageQueue } from './hooks/useMessageQueue.js';
 import { useApprovalModeIndicator } from './hooks/useApprovalModeIndicator.js';
 import { useGitBranchName } from './hooks/useGitBranchName.js';
-import { useConfirmUpdateRequests } from './hooks/useConfirmUpdateRequests.js';
 import { useVimMode } from './contexts/VimModeContext.js';
 import { useSessionStats } from './contexts/SessionContext.js';
 import { useTextBuffer } from './components/shared/text-buffer.js';
@@ -260,7 +244,6 @@ describe('AppContainer State Management', () => {
   let mockConfig: Config;
   let mockSettings: LoadedSettings;
   let mockInitResult: InitializationResult;
-  let mockExtensionManager: MockedObject<ExtensionManager>;
 
   type AppContainerProps = {
     settings?: LoadedSettings;
@@ -313,7 +296,6 @@ describe('AppContainer State Management', () => {
   const mockedUseMessageQueue = useMessageQueue as Mock;
   const mockedUseApprovalModeIndicator = useApprovalModeIndicator as Mock;
   const mockedUseGitBranchName = useGitBranchName as Mock;
-  const mockedUseConfirmUpdateRequests = useConfirmUpdateRequests as Mock;
   const mockedUseVimMode = useVimMode as Mock;
   const mockedUseSessionStats = useSessionStats as Mock;
   const mockedUseTextBuffer = useTextBuffer as Mock;
@@ -451,10 +433,6 @@ describe('AppContainer State Management', () => {
       isFocused: true,
       hasReceivedFocusEvent: true,
     });
-    mockedUseConfirmUpdateRequests.mockReturnValue({
-      addConfirmUpdateExtensionRequest: vi.fn(),
-      confirmUpdateExtensionRequests: [],
-    });
 
     // Mock Config
     mockConfig = makeFakeConfig();
@@ -464,18 +442,6 @@ describe('AppContainer State Management', () => {
     vi.spyOn(mockConfig, 'getTargetDir').mockReturnValue('/test/workspace');
     vi.spyOn(mockConfig, 'initialize').mockResolvedValue(undefined);
     vi.spyOn(mockConfig, 'getDebugMode').mockReturnValue(false);
-
-    mockExtensionManager = {
-      getExtensions: vi.fn().mockReturnValue([]),
-      setRequestConsent: vi.fn(),
-      setRequestSetting: vi.fn(),
-      start: vi.fn(),
-    } as unknown as MockedObject<ExtensionManager>;
-    vi.spyOn(mockConfig, 'getExtensionLoader').mockReturnValue(
-      mockExtensionManager as unknown as ReturnType<
-        typeof mockConfig.getExtensionLoader
-      >,
-    );
 
     // Mock LoadedSettings
     mockSettings = createMockSettings({

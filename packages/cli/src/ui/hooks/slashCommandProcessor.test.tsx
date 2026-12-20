@@ -17,7 +17,6 @@ import { FileCommandLoader } from '../../services/FileCommandLoader.js';
 import {
   SlashCommandStatus,
   makeFakeConfig,
-  coreEvents,
   type GeminiClient,
 } from '@google/gemini-cli-core';
 
@@ -183,13 +182,10 @@ describe('useSlashCommandProcessor', () => {
             toggleCorgiMode: vi.fn(),
             toggleVoiceMode: vi.fn(),
             toggleDebugProfiler: vi.fn(),
-            dispatchExtensionStateUpdate: vi.fn(),
-            addConfirmUpdateExtensionRequest: vi.fn(),
             toggleBackgroundTasks: vi.fn(),
             toggleShortcutsHelp: vi.fn(),
             setText: vi.fn(),
           },
-          new Map(), // extensionsUpdateState
           true, // isConfigInitialized
           vi.fn(), // setBannerVisible
           vi.fn(), // setCustomDialog
@@ -979,27 +975,5 @@ describe('useSlashCommandProcessor', () => {
 
       expect(logSlashCommand).not.toHaveBeenCalled();
     });
-  });
-
-  it('should reload commands on extension events', async () => {
-    const result = await setupProcessorHook();
-    await waitFor(() => expect(result.current.slashCommands).toEqual([]));
-
-    // Create a new command and make that the result of the fileLoadCommands
-    // (which is where extension commands come from)
-    const newCommand = createTestCommand({
-      name: 'someNewCommand',
-      action: vi.fn(),
-    });
-    mockFileLoadCommands.mockResolvedValue([newCommand]);
-
-    // We should not see a change until we fire an event.
-    await waitFor(() => expect(result.current.slashCommands).toEqual([]));
-    act(() => {
-      coreEvents.emit('extensionsStarting');
-    });
-    await waitFor(() =>
-      expect(result.current.slashCommands).toEqual([newCommand]),
-    );
   });
 });

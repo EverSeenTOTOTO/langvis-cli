@@ -26,7 +26,6 @@ import type {
 import { type TransientMessageType } from '../../utils/events.js';
 import type { DOMElement } from 'ink';
 import type { SessionStatsState } from '../contexts/SessionContext.js';
-import type { ExtensionUpdateState } from '../state/extensions.js';
 
 import { type UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
 import type { TerminalBackgroundColor } from '../utils/terminalCapabilityManager.js';
@@ -58,7 +57,6 @@ export interface UIState {
   pendingSlashCommandHistoryItems: HistoryItemWithoutId[];
   commandContext: CommandContext;
   commandConfirmationRequest: ConfirmationRequest | null;
-  confirmUpdateExtensionRequests: ConfirmationRequest[];
   loopDetectionConfirmationRequest: LoopDetectionConfirmationRequest | null;
   permissionConfirmationRequest: PermissionConfirmationRequest | null;
   geminiMdFileCount: number;
@@ -116,7 +114,6 @@ export interface UIState {
   // NOTE: This is for performance profiling only.
   rootUiRef: React.MutableRefObject<DOMElement | null>;
   isRestarting: boolean;
-  extensionsUpdateState: Map<string, ExtensionUpdateState>;
   activePtyId: number | undefined;
   backgroundTaskCount: number;
   isBackgroundTaskVisible: boolean;

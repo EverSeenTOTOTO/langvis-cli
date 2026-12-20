@@ -20,7 +20,6 @@ import {
   makeFakeConfig,
   type Config,
   type ConfigParameters,
-  ExtensionLoader,
   AuthType,
   ApprovalMode,
   createPolicyEngineConfig,
@@ -32,7 +31,6 @@ import {
   createContentGenerator,
   debugLogger,
   CoreToolCallStatus,
-  IntegrityDataStatus,
 } from '@google/gemini-cli-core';
 import {
   type MockShellCommand,
@@ -100,19 +98,6 @@ vi.mock('@google/gemini-cli-core', async (importOriginal) => {
     ShellExecutionService: MockService,
   };
 });
-
-// A minimal mock ExtensionManager to satisfy AppContainer's forceful cast
-class MockExtensionManager extends ExtensionLoader {
-  getExtensions = vi.fn().mockReturnValue([]);
-  setRequestConsent = vi.fn();
-  setRequestSetting = vi.fn();
-  integrityManager = {
-    verifyExtensionIntegrity: vi
-      .fn()
-      .mockResolvedValue(IntegrityDataStatus.VERIFIED),
-    storeExtensionIntegrity: vi.fn().mockResolvedValue(undefined),
-  };
-}
 
 // Mock GeminiRespondingSpinner to disable animations (avoiding 'act()' warnings) without triggering screen reader mode.
 vi.mock('../ui/components/GeminiRespondingSpinner.js', async () => {
@@ -200,7 +185,6 @@ export class AppRig {
       approvalMode,
       policyEngineConfig,
       enableEventDrivenScheduler: true,
-      extensionLoader: new MockExtensionManager(),
       excludeTools: this.options.configOverrides?.excludeTools,
       useAlternateBuffer: false,
       ...this.options.configOverrides,

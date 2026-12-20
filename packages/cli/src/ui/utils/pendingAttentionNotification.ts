@@ -32,7 +32,6 @@ export function getPendingAttentionNotification(
   pendingHistoryItems: HistoryItemWithoutId[],
   commandConfirmationRequest: ConfirmationRequest | null,
   permissionConfirmationRequest: PermissionConfirmationRequest | null,
-  hasConfirmUpdateExtensionRequests: boolean,
   hasLoopDetectionConfirmationRequest: boolean,
 ): PendingAttentionNotification | null {
   const confirmingToolState = getConfirmingToolState(pendingHistoryItems);
@@ -83,17 +82,6 @@ export function getPendingAttentionNotification(
         type: 'attention',
         heading: 'Filesystem permission required',
         detail: 'Read-only path access is waiting for your confirmation.',
-      },
-    };
-  }
-
-  if (hasConfirmUpdateExtensionRequests) {
-    return {
-      key: 'extension_update_confirmation',
-      event: {
-        type: 'attention',
-        heading: 'Extension update confirmation required',
-        detail: 'An extension update is waiting for your confirmation.',
       },
     };
   }

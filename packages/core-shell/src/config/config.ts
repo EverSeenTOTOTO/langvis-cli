@@ -14,7 +14,6 @@ import type { EventEmitter } from 'node:events';
 import type { GenerateContentParameters } from '@google/genai';
 import { Storage } from './storage.js';
 import { WorkspaceContext } from '../utils/workspaceContext.js';
-import type { ExtensionLoader } from '../utils/extensionLoader.js';
 import { MessageBus } from '../confirmation-bus/message-bus.js';
 import { PolicyEngine } from '../policy/policy-engine.js';
 import { ApprovalMode } from '../policy/types.js';
@@ -67,13 +66,7 @@ import type {
   FallbackModelHandler,
   ValidationHandler,
 } from '../fallback/types.js';
-import type { AgentDefinition } from '../agents/types.js';
-import type { SkillDefinition } from '../skills/skillLoader.js';
-import type {
-  PolicyRule,
-  SafetyCheckerRule,
-  PolicyEngineConfig,
-} from '../policy/types.js';
+import type { PolicyEngineConfig } from '../policy/types.js';
 import type { AnyDeclarativeTool, AnyToolInvocation } from '../tools/tools.js';
 import type {
   AuthType,
@@ -147,22 +140,6 @@ export interface ADKSettings {
   agentSessionNoninteractiveEnabled?: boolean;
   agentSessionInteractiveEnabled?: boolean;
   agentSessionSubagentEnabled?: boolean;
-}
-
-export interface ExtensionSetting {
-  name: string;
-  description: string;
-  envVar: string;
-  sensitive?: boolean;
-}
-
-export interface ResolvedExtensionSetting {
-  name: string;
-  envVar: string;
-  value?: string;
-  sensitive: boolean;
-  scope?: 'user' | 'workspace';
-  source?: string;
 }
 
 export interface TrajectoryProvider {
@@ -247,38 +224,6 @@ export interface CustomTheme {
   GradientColors?: string[];
 }
 
-export interface GeminiCLIExtension {
-  name: string;
-  version: string;
-  isActive: boolean;
-  path: string;
-  installMetadata?: ExtensionInstallMetadata;
-  contextFiles: string[];
-  excludeTools?: string[];
-  id: string;
-  settings?: ExtensionSetting[];
-  resolvedSettings?: ResolvedExtensionSetting[];
-  skills?: SkillDefinition[];
-  agents?: AgentDefinition[];
-  themes?: CustomTheme[];
-  rules?: PolicyRule[];
-  checkers?: SafetyCheckerRule[];
-  plan?: {
-    directory?: string;
-  };
-  migratedTo?: string;
-  trajectoryProviderModule?: TrajectoryProvider;
-}
-
-export interface ExtensionInstallMetadata {
-  source: string;
-  type: 'git' | 'local' | 'link' | 'github-release';
-  releaseTag?: string;
-  ref?: string;
-  autoUpdate?: boolean;
-  allowPreRelease?: boolean;
-}
-
 export const DEFAULT_TRUNCATE_TOOL_OUTPUT_THRESHOLD = 40_000;
 
 export class MCPServerConfig {
@@ -297,7 +242,6 @@ export class MCPServerConfig {
     readonly description?: string,
     readonly includeTools?: string[],
     readonly excludeTools?: string[],
-    readonly extension?: GeminiCLIExtension,
     readonly authProviderType?: AuthProviderType,
     readonly targetAudience?: string,
     readonly targetServiceAccount?: string,
@@ -408,10 +352,6 @@ export interface ConfigParameters {
   acpMode?: boolean;
   listSessions?: boolean;
   deleteSession?: string;
-  listExtensions?: boolean;
-  extensionLoader?: ExtensionLoader;
-  enabledExtensions?: string[];
-  enableExtensionReloading?: boolean;
   allowedEnvironmentVariables?: string[];
   blockedEnvironmentVariables?: string[];
   enableEnvironmentVariableRedaction?: boolean;
@@ -434,8 +374,6 @@ export interface ConfigParameters {
   shellBackgroundCompletionBehavior?: string;
   skipNextSpeakerCheck?: boolean;
   shellExecutionConfig?: ShellExecutionConfig;
-  extensionManagement?: boolean;
-  extensionRegistryURI?: string;
   truncateToolOutputThreshold?: number;
   eventEmitter?: EventEmitter;
   useWriteTodos?: boolean;
@@ -488,7 +426,6 @@ export interface ConfigParameters {
   worktreeSettings?: WorktreeSettings;
   modelSteering?: boolean;
   onModelChange?: (model: string) => void;
-  extensionsEnabled?: boolean;
   agents?: AgentSettings;
   onReload?: () => Promise<{
     disabledSkills?: string[];
@@ -535,19 +472,12 @@ export class Config {
   private readonly folderTrust: boolean;
   private readonly trustedFolder: boolean | undefined;
   private readonly acpMode: boolean;
-  private readonly extensionsEnabled: boolean;
   private readonly sandbox: SandboxConfig | undefined;
   private readonly checkpointing: boolean;
   private readonly proxy: string | undefined;
   private readonly bugCommand: BugCommandSettings | undefined;
   private readonly listSessions: boolean;
   private readonly deleteSession: string | undefined;
-  private readonly listExtensions: boolean;
-  private readonly _extensionLoader: ExtensionLoader | undefined;
-  private readonly _enabledExtensions: string[];
-  private readonly enableExtensionReloading: boolean;
-  private readonly extensionRegistryURI: string | undefined;
-  private readonly extensionManagement: boolean;
   private readonly useRipgrep: boolean;
   private readonly enableInteractiveShell: boolean;
   private readonly skipNextSpeakerCheck: boolean;
@@ -683,19 +613,12 @@ export class Config {
     this.folderTrust = params.folderTrust ?? false;
     this.trustedFolder = params.trustedFolder;
     this.acpMode = params.acpMode ?? false;
-    this.extensionsEnabled = params.extensionsEnabled ?? false;
     this.sandbox = params.sandbox;
     this.checkpointing = params.checkpointing ?? false;
     this.proxy = params.proxy;
     this.bugCommand = params.bugCommand;
     this.listSessions = params.listSessions ?? false;
     this.deleteSession = params.deleteSession;
-    this.listExtensions = params.listExtensions ?? false;
-    this._extensionLoader = params.extensionLoader;
-    this._enabledExtensions = params.enabledExtensions ?? [];
-    this.enableExtensionReloading = params.enableExtensionReloading ?? false;
-    this.extensionRegistryURI = params.extensionRegistryURI;
-    this.extensionManagement = params.extensionManagement ?? false;
     this.useRipgrep = params.useRipgrep ?? false;
     this.enableInteractiveShell = params.enableInteractiveShell ?? false;
     this.skipNextSpeakerCheck = params.skipNextSpeakerCheck ?? false;
@@ -1144,14 +1067,6 @@ export class Config {
     return undefined;
   }
 
-  getExtensionsEnabled(): boolean {
-    return this.extensionsEnabled;
-  }
-
-  getExtensionRegistryURI(): string | undefined {
-    return this.extensionRegistryURI;
-  }
-
   get sanitizationConfig(): EnvironmentSanitizationConfig {
     return {
       allowedEnvironmentVariables: this.allowedEnvironmentVariables,
@@ -1452,39 +1367,12 @@ export class Config {
     return this.acpMode;
   }
 
-  getListExtensions(): boolean {
-    return this.listExtensions;
-  }
-
   getListSessions(): boolean {
     return this.listSessions;
   }
 
   getDeleteSession(): string | undefined {
     return this.deleteSession;
-  }
-
-  getExtensionManagement(): boolean {
-    return this.extensionManagement;
-  }
-
-  getExtensions(): GeminiCLIExtension[] {
-    return [];
-  }
-
-  getExtensionLoader(): ExtensionLoader {
-    if (!this._extensionLoader) {
-      throw new Error('langvis: extension loader not wired');
-    }
-    return this._extensionLoader;
-  }
-
-  getEnabledExtensions(): string[] {
-    return this._enabledExtensions;
-  }
-
-  getEnableExtensionReloading(): boolean {
-    return this.enableExtensionReloading;
   }
 
   getDisableLLMCorrection(): boolean {

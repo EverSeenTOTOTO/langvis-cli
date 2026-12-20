@@ -41,11 +41,6 @@ export {
   UserPromptEvent,
   RewindEvent,
   ModelSlashCommandEvent,
-  ExtensionInstallEvent,
-  ExtensionUninstallEvent,
-  ExtensionUpdateEvent,
-  ExtensionEnableEvent,
-  ExtensionDisableEvent,
 } from './types.js';
 export type {
   SlashCommandEvent,

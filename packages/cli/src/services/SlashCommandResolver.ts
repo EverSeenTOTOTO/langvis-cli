@@ -170,8 +170,7 @@ export class SlashCommandResolver {
     commandMap: Map<string, SlashCommand>,
     kind?: CommandKind,
   ): string {
-    const isExtensionPrefix =
-      kind === CommandKind.SKILL || kind === CommandKind.EXTENSION_FILE;
+    const isExtensionPrefix = kind === CommandKind.SKILL;
     const separator = isExtensionPrefix ? ':' : '.';
     const base = prefix ? `${prefix}${separator}${name}` : name;
     let renamedName = base;
@@ -189,9 +188,6 @@ export class SlashCommandResolver {
    */
   private static getPrefix(cmd: SlashCommand): string | undefined {
     switch (cmd.kind) {
-      case CommandKind.EXTENSION_FILE:
-      case CommandKind.SKILL:
-        return cmd.extensionName;
       case CommandKind.MCP_PROMPT:
         return cmd.mcpServerName;
       case CommandKind.USER_FILE:

@@ -8,7 +8,6 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Storage } from '../config/storage.js';
 import { type SkillDefinition, loadSkillsFromDir } from './skillLoader.js';
-import type { GeminiCLIExtension } from '../config/config.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { coreEvents } from '../utils/events.js';
 
@@ -48,25 +47,17 @@ export class SkillManager {
   }
 
   /**
-   * Discovers skills from standard user and workspace locations, as well as extensions.
-   * Precedence: Extensions (lowest) -> User -> Workspace (highest).
+   * Discovers skills from standard user and workspace locations.
+   * Precedence: User -> Workspace (highest).
    */
   async discoverSkills(
     storage: Storage,
-    extensions: GeminiCLIExtension[] = [],
     isTrusted: boolean = false,
   ): Promise<void> {
     this.clearSkills();
 
     // 1. Built-in skills (lowest precedence)
     await this.discoverBuiltinSkills();
-
-    // 2. Extension skills
-    for (const extension of extensions) {
-      if (extension.isActive && extension.skills) {
-        this.addSkillsWithPrecedence(extension.skills);
-      }
-    }
 
     // 3. User skills
     const userSkills = await loadSkillsFromDir(Storage.getUserSkillsDir());

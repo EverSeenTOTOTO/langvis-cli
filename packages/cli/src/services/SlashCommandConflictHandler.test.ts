@@ -61,45 +61,6 @@ describe('SlashCommandConflictHandler', () => {
     );
   });
 
-  it('should display a descriptive message for a single extension conflict', () => {
-    simulateEvent([
-      {
-        name: 'deploy',
-        renamedTo: 'firebase.deploy',
-        loserExtensionName: 'firebase',
-        loserKind: CommandKind.EXTENSION_FILE,
-        winnerKind: CommandKind.BUILT_IN,
-      },
-    ]);
-
-    vi.advanceTimersByTime(600);
-
-    expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
-      'info',
-      "Extension 'firebase' command '/deploy' was renamed to '/firebase.deploy' because it conflicts with built-in command.",
-    );
-  });
-
-  it('should display a descriptive message for a single MCP conflict', () => {
-    simulateEvent([
-      {
-        name: 'pickle',
-        renamedTo: 'test-server.pickle',
-        loserMcpServerName: 'test-server',
-        loserKind: CommandKind.MCP_PROMPT,
-        winnerExtensionName: 'pickle-rick',
-        winnerKind: CommandKind.EXTENSION_FILE,
-      },
-    ]);
-
-    vi.advanceTimersByTime(600);
-
-    expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
-      'info',
-      "MCP server 'test-server' command '/pickle' was renamed to '/test-server.pickle' because it conflicts with extension 'pickle-rick' command.",
-    );
-  });
-
   it('should group multiple conflicts for the same command name', () => {
     simulateEvent([
       {
@@ -158,7 +119,7 @@ describe('SlashCommandConflictHandler', () => {
       name: 'deploy',
       renamedTo: 'firebase.deploy',
       loserExtensionName: 'firebase',
-      loserKind: CommandKind.EXTENSION_FILE,
+      loserKind: CommandKind.WORKSPACE_FILE,
       winnerKind: CommandKind.BUILT_IN,
     };
 

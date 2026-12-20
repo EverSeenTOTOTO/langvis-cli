@@ -11,11 +11,6 @@ import type { Config } from '../config/config.js';
 import type {
   ChatCompressionEvent,
   ConversationFinishedEvent,
-  ExtensionDisableEvent,
-  ExtensionEnableEvent,
-  ExtensionInstallEvent,
-  ExtensionUninstallEvent,
-  ExtensionUpdateEvent,
   MalformedJsonResponseEvent,
   ModelSlashCommandEvent,
   NetworkRetryAttemptEvent,
@@ -124,31 +119,6 @@ export function logNetworkRetry(..._args: unknown[]): void {}
 export function logOnboardingStart(..._args: unknown[]): void {}
 
 export function logOnboardingSuccess(..._args: unknown[]): void {}
-
-export async function logExtensionInstallEvent(
-  _config: Config,
-  _event: ExtensionInstallEvent,
-): Promise<void> {}
-
-export async function logExtensionUninstall(
-  _config: Config,
-  _event: ExtensionUninstallEvent,
-): Promise<void> {}
-
-export async function logExtensionUpdateEvent(
-  _config: Config,
-  _event: ExtensionUpdateEvent,
-): Promise<void> {}
-
-export async function logExtensionEnable(
-  _config: Config,
-  _event: ExtensionEnableEvent,
-): Promise<void> {}
-
-export async function logExtensionDisable(
-  _config: Config,
-  _event: ExtensionDisableEvent,
-): Promise<void> {}
 
 export function logStartupStats(
   _config: Config,

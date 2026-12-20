@@ -20,10 +20,6 @@ import type {
 import type { LoadedSettings } from '../../config/settings.js';
 import type { UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
 import type { SessionStatsState } from '../contexts/SessionContext.js';
-import type {
-  ExtensionUpdateAction,
-  ExtensionUpdateStatus,
-} from '../state/extensions.js';
 
 // Grouped dependencies for clarity and easier mocking
 export interface CommandContext {
@@ -81,9 +77,6 @@ export interface CommandContext {
       displayName: string,
       definition: AgentDefinition,
     ) => void;
-    extensionsUpdateState: Map<string, ExtensionUpdateStatus>;
-    dispatchExtensionStateUpdate: (action: ExtensionUpdateAction) => void;
-    addConfirmUpdateExtensionRequest: (value: ConfirmationRequest) => void;
     /**
      * Sets a confirmation request to be displayed to the user.
      *
@@ -172,7 +165,6 @@ export enum CommandKind {
   BUILT_IN = 'built-in',
   USER_FILE = 'user-file',
   WORKSPACE_FILE = 'workspace-file',
-  EXTENSION_FILE = 'extension-file',
   MCP_PROMPT = 'mcp-prompt',
   AGENT = 'agent',
   SKILL = 'skill',

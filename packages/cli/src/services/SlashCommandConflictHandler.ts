@@ -150,10 +150,6 @@ export class SlashCommandConflictHandler {
     mcpServerName?: string,
   ): string {
     switch (kind) {
-      case CommandKind.EXTENSION_FILE:
-        return extensionName
-          ? `extension '${extensionName}' command`
-          : 'extension command';
       case CommandKind.SKILL:
         return extensionName
           ? `extension '${extensionName}' skill`

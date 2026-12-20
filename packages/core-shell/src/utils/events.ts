@@ -6,7 +6,6 @@
 
 import { EventEmitter } from 'node:events';
 import type { AgentDefinition } from '../agents/types.js';
-import type { ExtensionEvents } from './extensionLoader.js';
 import type { EditorType } from './editor.js';
 import type {
   TokenStorageInitializationEvent,
@@ -151,7 +150,7 @@ export interface EditorSelectedPayload {
   editor?: EditorType;
 }
 
-export interface CoreEvents extends ExtensionEvents {
+export interface CoreEvents {
   [CoreEvent.UserFeedback]: [UserFeedbackPayload];
   [CoreEvent.ModelChanged]: [ModelChangedPayload];
   [CoreEvent.ApprovalModeChanged]: [ApprovalModeChangedPayload];

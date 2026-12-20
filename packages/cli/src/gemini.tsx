@@ -451,15 +451,6 @@ export async function main() {
       debugLogger.error('Failed to cleanup expired sessions:', e);
     });
 
-    if (config.getListExtensions()) {
-      debugLogger.log('Installed extensions:');
-      for (const extension of config.getExtensions()) {
-        debugLogger.log(`- ${extension.name}`);
-      }
-      await runExitCleanup();
-      process.exit(ExitCodes.SUCCESS);
-    }
-
     // Handle --list-sessions flag
     if (config.getListSessions()) {
       await listSessions(config);
