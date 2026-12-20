@@ -276,6 +276,8 @@ export const AppContainer = (props: AppContainerProps) => {
   const overflowingIdsSize = overflowState?.overflowingIds.size ?? 0;
   const hasOverflowState = overflowingIdsSize > 0 || !constrainHeight;
 
+  const prevOverflowingIdsSizeRef = useRef(0);
+
   /**
    * Manages the visibility and x-second timer for the expansion hint.
    *
@@ -288,9 +290,13 @@ export const AppContainer = (props: AppContainerProps) => {
    * to avoid noise, but the user can still trigger it manually with Ctrl+O.
    */
   useEffect(() => {
-    if (hasOverflowState) {
+    if (
+      overflowingIdsSize > prevOverflowingIdsSizeRef.current &&
+      hasOverflowState
+    ) {
       triggerExpandHint(true);
     }
+    prevOverflowingIdsSizeRef.current = overflowingIdsSize;
   }, [hasOverflowState, overflowingIdsSize, triggerExpandHint]);
 
   const [defaultBannerText, setDefaultBannerText] = useState('');
@@ -1300,7 +1306,13 @@ export const AppContainer = (props: AppContainerProps) => {
       } else if (keyMatchers[Command.SHOW_MORE_LINES](key)) {
         setConstrainHeight(false);
         toggleLastTurnTools();
-        refreshStatic();
+        if (
+          !isAlternateBuffer &&
+          !config.getUseTerminalBuffer() &&
+          getLastTurnToolCallIds(historyManager.history, []).length > 0
+        ) {
+          refreshStatic();
+        }
         return true;
       }
       return false;
@@ -1328,6 +1340,7 @@ export const AppContainer = (props: AppContainerProps) => {
       startRecording,
       stopRecording,
       mouseMode,
+      config,
       dialogsVisible,
     ],
   );
@@ -1477,6 +1490,10 @@ export const AppContainer = (props: AppContainerProps) => {
       customWittyPhrases: settings.merged.ui.customWittyPhrases,
       errorVerbosity: settings.merged.ui.errorVerbosity,
       maxLength,
+      pauseUpdates:
+        !constrainHeight &&
+        !isAlternateBuffer &&
+        !config.getUseTerminalBuffer(),
     });
 
   // langvis 无 plan 档（三档 default/auto/yolo）
