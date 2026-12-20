@@ -20,7 +20,6 @@ import type { CommandContext, SlashCommand } from '../commands/types.js';
 import type {
   IdeContext,
   ApprovalMode,
-  IdeInfo,
   AuthType,
   FallbackIntent,
   ValidationIntent,
@@ -138,7 +137,6 @@ export interface UIState {
   isInputActive: boolean;
   isVoiceModeEnabled: boolean;
   isResuming: boolean;
-  shouldShowIdePrompt: boolean;
   isFolderTrustDialogOpen: boolean;
   folderDiscoveryResults: FolderDiscoveryResults | null;
   isPolicyUpdateDialogOpen: boolean;
@@ -187,7 +185,6 @@ export interface UIState {
   mainControlsRef: (node: DOMElement | null) => void;
   // NOTE: This is for performance profiling only.
   rootUiRef: React.MutableRefObject<DOMElement | null>;
-  currentIDE: IdeInfo | null;
   showIdeRestartPrompt: boolean;
   ideTrustRestartReason: RestartReason;
   isRestarting: boolean;

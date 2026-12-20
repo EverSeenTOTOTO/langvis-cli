@@ -48,7 +48,6 @@ import { ScrollProvider } from './contexts/ScrollProvider.js';
 import {
   type StartupWarning,
   type Config,
-  type IdeInfo,
   type IdeContext,
   type UserTierId,
   type GeminiUserTier,
@@ -124,7 +123,7 @@ import { useGeminiStream } from './hooks/useGeminiStream.js';
 import { useAgentStream } from './hooks/useAgentStream.js';
 import { type BackgroundTask } from './hooks/useExecutionLifecycle.js';
 import { useVim } from './hooks/vim.js';
-import { type LoadableSettingScope, SettingScope } from '../config/settings.js';
+import { type LoadableSettingScope } from '../config/settings.js';
 import { type InitializationResult } from '../core/initializer.js';
 import { startAutoMemoryIfEnabled } from '../utils/autoMemory.js';
 import { useFocus } from './hooks/useFocus.js';
@@ -135,7 +134,6 @@ import { useLoadingIndicator } from './hooks/useLoadingIndicator.js';
 import { useShellInactivityStatus } from './hooks/useShellInactivityStatus.js';
 import { useFolderTrust } from './hooks/useFolderTrust.js';
 import { useIdeTrustListener } from './hooks/useIdeTrustListener.js';
-import { type IdeIntegrationNudgeResult } from './IdeIntegrationNudge.js';
 import { appEvents, AppEvent, TransientMessageType } from '../utils/events.js';
 import {
   registerCleanup,
@@ -1621,25 +1619,6 @@ Logging in with Google... Restarting langvis CLI to continue.
     geminiClient,
   ]);
 
-  const [idePromptAnswered, setIdePromptAnswered] = useState(false);
-  const [currentIDE, setCurrentIDE] = useState<IdeInfo | null>(null);
-
-  useEffect(() => {
-    const getIde = async () => {
-      const ideClient = await IdeClient.getInstance();
-      const currentIde = ideClient.getCurrentIde();
-      setCurrentIDE(currentIde || null);
-    };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    getIde();
-  }, []);
-  const shouldShowIdePrompt = Boolean(
-    currentIDE &&
-      !config.getIdeMode() &&
-      !settings.merged.ide.hasSeenNudge &&
-      !idePromptAnswered,
-  );
-
   const [showErrorDetails, setShowErrorDetails] = useState<boolean>(false);
   const [showFullTodos, setShowFullTodos] = useState<boolean>(false);
   const [renderMarkdown, setRenderMarkdown] = useState<boolean>(true);
@@ -1778,20 +1757,6 @@ Logging in with Google... Restarting langvis CLI to continue.
   const handleEscapePromptChange = useCallback((showPrompt: boolean) => {
     setShowEscapePrompt(showPrompt);
   }, []);
-
-  const handleIdePromptComplete = useCallback(
-    (result: IdeIntegrationNudgeResult) => {
-      if (result.userSelection === 'yes') {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        handleSlashCommand('/ide install');
-        settings.setValue(SettingScope.User, 'ide.hasSeenNudge', true);
-      } else if (result.userSelection === 'dismiss') {
-        settings.setValue(SettingScope.User, 'ide.hasSeenNudge', true);
-      }
-      setIdePromptAnswered(true);
-    },
-    [handleSlashCommand, settings],
-  );
 
   const handleGlobalKeypress = useCallback(
     (key: Key): boolean => {
@@ -2185,7 +2150,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       : undefined;
 
   const dialogsVisible =
-    shouldShowIdePrompt ||
     isFolderTrustDialogOpen ||
     isPolicyUpdateDialogOpen ||
     adminSettingsChanged ||
@@ -2512,7 +2476,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       isInputActive,
       isVoiceModeEnabled,
       isResuming,
-      shouldShowIdePrompt,
       isFolderTrustDialogOpen: isFolderTrustDialogOpen ?? false,
       folderDiscoveryResults,
       isPolicyUpdateDialogOpen,
@@ -2557,7 +2520,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       terminalHeight,
       mainControlsRef,
       rootUiRef,
-      currentIDE,
       showIdeRestartPrompt,
       ideTrustRestartReason,
       isRestarting,
@@ -2626,7 +2588,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       isInputActive,
       isVoiceModeEnabled,
       isResuming,
-      shouldShowIdePrompt,
       isFolderTrustDialogOpen,
       folderDiscoveryResults,
       isPolicyUpdateDialogOpen,
@@ -2669,7 +2630,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       terminalHeight,
       mainControlsRef,
       rootUiRef,
-      currentIDE,
       showIdeRestartPrompt,
       ideTrustRestartReason,
       isRestarting,
@@ -2729,7 +2689,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       closePermissionsDialog,
       setShellModeActive,
       vimHandleInput,
-      handleIdePromptComplete,
       handleFolderTrustSelect,
       setIsPolicyUpdateDialogOpen,
       setConstrainHeight,
@@ -2831,7 +2790,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       closePermissionsDialog,
       setShellModeActive,
       vimHandleInput,
-      handleIdePromptComplete,
       handleFolderTrustSelect,
       setIsPolicyUpdateDialogOpen,
       setConstrainHeight,

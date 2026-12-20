@@ -17,25 +17,7 @@ describe('resumeCommand', () => {
     });
   });
 
-  it('should expose unified chat subcommands directly under /resume', () => {
-    const visibleSubCommandNames = (resumeCommand.subCommands ?? [])
-      .filter((subCommand) => !subCommand.hidden)
-      .map((subCommand) => subCommand.name);
-
-    expect(visibleSubCommandNames).toEqual(
-      expect.arrayContaining(['list', 'save', 'resume', 'delete', 'share']),
-    );
-  });
-
-  it('should keep a hidden /resume checkpoints compatibility alias', () => {
-    const checkpoints = resumeCommand.subCommands?.find(
-      (subCommand) => subCommand.name === 'checkpoints',
-    );
-    expect(checkpoints?.hidden).toBe(true);
-    expect(
-      checkpoints?.subCommands?.map((subCommand) => subCommand.name),
-    ).toEqual(
-      expect.arrayContaining(['list', 'save', 'resume', 'delete', 'share']),
-    );
+  it('has no local-checkpoint subcommands (history lives on the server)', () => {
+    expect(resumeCommand.subCommands ?? []).toEqual([]);
   });
 });

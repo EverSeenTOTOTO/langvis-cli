@@ -7,7 +7,6 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { SkillCommandLoader } from './SkillCommandLoader.js';
 import { CommandKind } from '../ui/commands/types.js';
-import { ACTIVATE_SKILL_TOOL_NAME } from '@google/gemini-cli-core';
 
 describe('SkillCommandLoader', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,11 +83,10 @@ describe('SkillCommandLoader', () => {
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const actionResult = await commands[0].action!({} as any, '');
+    // 技能激活走消息上送（服务端调度），不再经本地 activate_skill 工具
     expect(actionResult).toEqual({
-      type: 'tool',
-      toolName: ACTIVATE_SKILL_TOOL_NAME,
-      toolArgs: { name: 'test-skill' },
-      postSubmitPrompt: 'Use the skill test-skill',
+      type: 'submit_prompt',
+      content: [{ text: '/test-skill' }],
     });
   });
 
@@ -102,10 +100,8 @@ describe('SkillCommandLoader', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const actionResult = await commands[0].action!({} as any, 'hello world');
     expect(actionResult).toEqual({
-      type: 'tool',
-      toolName: ACTIVATE_SKILL_TOOL_NAME,
-      toolArgs: { name: 'test-skill' },
-      postSubmitPrompt: 'hello world',
+      type: 'submit_prompt',
+      content: [{ text: '/test-skill hello world' }],
     });
   });
 
@@ -119,8 +115,11 @@ describe('SkillCommandLoader', () => {
     expect(commands[0].name).toBe('my-awesome-skill');
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const actionResult = (await commands[0].action!({} as any, '')) as any;
-    expect(actionResult.toolArgs).toEqual({ name: 'my awesome skill' });
+    const actionResult = await commands[0].action!({} as any, '');
+    expect(actionResult).toEqual({
+      type: 'submit_prompt',
+      content: [{ text: '/my awesome skill' }],
+    });
   });
 
   it('should propagate extensionName to the generated slash command', async () => {

@@ -6,7 +6,6 @@
 
 import {
   type CompressionStatus,
-  type GeminiCLIExtension,
   type MCPServerConfig,
   type ThoughtSummary,
   type SerializableConfirmationDetails,
@@ -14,7 +13,6 @@ import {
   type ToolDisplay,
   type RetrieveUserQuotaResponse,
   type SkillDefinition,
-  type AgentDefinition,
   type ApprovalMode,
   type Kind,
   type AnsiOutput,
@@ -146,11 +144,6 @@ export interface CompressionProps {
   originalTokenCount: number | null;
   newTokenCount: number | null;
   compressionStatus: CompressionStatus | null;
-}
-
-export interface ExportSessionProps {
-  isPending: boolean;
-  targetPath?: string;
 }
 
 /**
@@ -289,16 +282,6 @@ export type HistoryItemCompression = HistoryItemBase & {
   compression: CompressionProps;
 };
 
-export type HistoryItemExportSession = HistoryItemBase & {
-  type: 'export_session';
-  exportSession: ExportSessionProps;
-};
-
-export type HistoryItemExtensionsList = HistoryItemBase & {
-  type: 'extensions_list';
-  extensions: GeminiCLIExtension[];
-};
-
 export interface ChatDetail {
   name: string;
   mtime: string;
@@ -314,43 +297,16 @@ export type HistoryItemHint = HistoryItemBase & {
   text: string;
 };
 
-export type HistoryItemChatList = HistoryItemBase & {
-  type: 'chat_list';
-  chats: ChatDetail[];
-};
-
 export type HistoryItemSubagent = HistoryItemBase & {
   type: 'subagent';
   agentName: string;
   history: SubagentActivityItem[];
 };
 
-export interface ToolDefinition {
-  name: string;
-  displayName: string;
-  description?: string;
-}
-
-export type HistoryItemToolsList = HistoryItemBase & {
-  type: 'tools_list';
-  tools: ToolDefinition[];
-  showDescriptions: boolean;
-};
-
 export type HistoryItemSkillsList = HistoryItemBase & {
   type: 'skills_list';
   skills: SkillDefinition[];
   showDescriptions: boolean;
-};
-
-export type AgentDefinitionJson = Pick<
-  AgentDefinition,
-  'name' | 'displayName' | 'description' | 'kind'
->;
-
-export type HistoryItemAgentsList = HistoryItemBase & {
-  type: 'agents_list';
-  agents: AgentDefinitionJson[];
 };
 
 // JSON-friendly types for using as a simple data model showing info about an
@@ -437,16 +393,11 @@ export type HistoryItemWithoutId =
   | HistoryItemModel
   | HistoryItemQuit
   | HistoryItemCompression
-  | HistoryItemExportSession
-  | HistoryItemExtensionsList
-  | HistoryItemToolsList
+  | HistoryItemHint
   | HistoryItemSkillsList
-  | HistoryItemAgentsList
   | HistoryItemMcpStatus
   | HistoryItemGemmaStatus
-  | HistoryItemChatList
   | HistoryItemThinking
-  | HistoryItemHint
   | HistoryItemSubagent;
 
 export type HistoryItem = HistoryItemWithoutId & { id: number };
@@ -465,15 +416,10 @@ export enum MessageType {
   QUIT = 'quit',
   GEMINI = 'gemini',
   COMPRESSION = 'compression',
-  EXPORT_SESSION = 'export_session',
-  EXTENSIONS_LIST = 'extensions_list',
-  TOOLS_LIST = 'tools_list',
+  HINT = 'hint',
   SKILLS_LIST = 'skills_list',
-  AGENTS_LIST = 'agents_list',
   MCP_STATUS = 'mcp_status',
   GEMMA_STATUS = 'gemma_status',
-  CHAT_LIST = 'chat_list',
-  HINT = 'hint',
 }
 
 // Simplified message structure for internal feedback

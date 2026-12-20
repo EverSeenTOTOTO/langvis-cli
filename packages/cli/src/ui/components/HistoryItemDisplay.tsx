@@ -17,7 +17,6 @@ import { ToolGroupMessage } from './messages/ToolGroupMessage.js';
 import { ToolGroupDisplay } from './messages/ToolGroupDisplay.js';
 import { GeminiMessageContent } from './messages/GeminiMessageContent.js';
 import { CompressionMessage } from './messages/CompressionMessage.js';
-import { ExportSessionMessage } from './messages/ExportSessionMessage.js';
 import { WarningMessage } from './messages/WarningMessage.js';
 import { SubagentHistoryMessage } from './messages/SubagentHistoryMessage.js';
 import { Box } from 'ink';
@@ -29,12 +28,9 @@ import { SessionSummaryDisplay } from './SessionSummaryDisplay.js';
 import { Help } from './Help.js';
 import type { SlashCommand } from '../commands/types.js';
 import { getMCPServerStatus } from '@google/gemini-cli-core';
-import { ToolsList } from './views/ToolsList.js';
 import { SkillsList } from './views/SkillsList.js';
-import { AgentsStatus } from './views/AgentsStatus.js';
 import { McpStatus } from './views/McpStatus.js';
 import { GemmaStatus } from './views/GemmaStatus.js';
-import { ChatList } from './views/ChatList.js';
 import { ModelMessage } from './messages/ModelMessage.js';
 import { ThinkingMessage } from './messages/ThinkingMessage.js';
 import { HintMessage } from './messages/HintMessage.js';
@@ -212,26 +208,10 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
       {itemForDisplay.type === 'compression' && (
         <CompressionMessage compression={itemForDisplay.compression} />
       )}
-      {itemForDisplay.type === 'export_session' && (
-        <ExportSessionMessage exportSession={itemForDisplay.exportSession} />
-      )}
-      {itemForDisplay.type === 'tools_list' && (
-        <ToolsList
-          terminalWidth={terminalWidth}
-          tools={itemForDisplay.tools}
-          showDescriptions={itemForDisplay.showDescriptions}
-        />
-      )}
       {itemForDisplay.type === 'skills_list' && (
         <SkillsList
           skills={itemForDisplay.skills}
           showDescriptions={itemForDisplay.showDescriptions}
-        />
-      )}
-      {itemForDisplay.type === 'agents_list' && (
-        <AgentsStatus
-          agents={itemForDisplay.agents}
-          terminalWidth={terminalWidth}
         />
       )}
       {itemForDisplay.type === 'mcp_status' && (
@@ -239,9 +219,6 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
       )}
       {itemForDisplay.type === 'gemma_status' && (
         <GemmaStatus {...itemForDisplay} />
-      )}
-      {itemForDisplay.type === 'chat_list' && (
-        <ChatList chats={itemForDisplay.chats} />
       )}
     </Box>
   );

@@ -11,13 +11,7 @@ import {
   type CommandContext,
 } from '../ui/commands/types.js';
 import type { MessageActionReturn, Config } from '@google/gemini-cli-core';
-import {
-  isNightly,
-  startupProfiler,
-  getAdminErrorMessage,
-} from '@google/gemini-cli-core';
-import { agentsCommand } from '../ui/commands/agentsCommand.js';
-import { chatCommand, debugCommand } from '../ui/commands/chatCommand.js';
+import { startupProfiler, getAdminErrorMessage } from '@google/gemini-cli-core';
 import { clearCommand } from '../ui/commands/clearCommand.js';
 import { commandsCommand } from '../ui/commands/commandsCommand.js';
 import { copyCommand } from '../ui/commands/copyCommand.js';
@@ -51,49 +45,7 @@ export class BuiltinCommandLoader implements ICommandLoader {
   async loadCommands(_signal: AbortSignal): Promise<SlashCommand[]> {
     const handle = startupProfiler.start('load_builtin_commands');
 
-    const isNightlyBuild = await isNightly(process.cwd());
-    const addDebugToChatResumeSubCommands = (
-      subCommands: SlashCommand[] | undefined,
-    ): SlashCommand[] | undefined => {
-      if (!subCommands) {
-        return subCommands;
-      }
-
-      const withNestedCompatibility = subCommands.map((subCommand) => {
-        if (subCommand.name !== 'checkpoints') {
-          return subCommand;
-        }
-
-        return {
-          ...subCommand,
-          subCommands: addDebugToChatResumeSubCommands(subCommand.subCommands),
-        };
-      });
-
-      if (!isNightlyBuild) {
-        return withNestedCompatibility;
-      }
-
-      return withNestedCompatibility.some(
-        (cmd) => cmd.name === debugCommand.name,
-      )
-        ? withNestedCompatibility
-        : [
-            ...withNestedCompatibility,
-            { ...debugCommand, suggestionGroup: 'checkpoints' },
-          ];
-    };
-
-    const chatResumeSubCommands = addDebugToChatResumeSubCommands(
-      chatCommand.subCommands,
-    );
-
     const allDefinitions: Array<SlashCommand | null> = [
-      ...(this.config?.isAgentsEnabled() ? [agentsCommand] : []),
-      {
-        ...chatCommand,
-        subCommands: chatResumeSubCommands,
-      },
       clearCommand,
       commandsCommand,
       copyCommand,
@@ -104,10 +56,7 @@ export class BuiltinCommandLoader implements ICommandLoader {
       quitCommand,
       rewindCommand,
       retryCommand,
-      {
-        ...resumeCommand,
-        subCommands: addDebugToChatResumeSubCommands(resumeCommand.subCommands),
-      },
+      resumeCommand,
       themeCommand,
       ...(this.config?.isSkillsSupportEnabled()
         ? this.config?.getSkillManager()?.isAdminEnabled() === false
