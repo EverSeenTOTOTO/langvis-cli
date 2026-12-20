@@ -34,7 +34,6 @@ describe('ToolConfirmationMessage', () => {
     vi.mocked(useToolActions).mockReturnValue({
       confirm: mockConfirm,
       cancel: vi.fn(),
-      isDiffingEnabled: false,
       isExpanded: vi.fn().mockReturnValue(false),
       toggleExpansion: vi.fn(),
       toggleAllExpansion: vi.fn(),
@@ -43,7 +42,6 @@ describe('ToolConfirmationMessage', () => {
 
   const mockConfig = {
     isTrustedFolder: () => true,
-    getIdeMode: () => false,
     getDisableAlwaysAllow: () => false,
     getApprovalMode: () => 'default',
   } as unknown as Config;
@@ -438,7 +436,6 @@ describe('ToolConfirmationMessage', () => {
       it('should show "allow always" when folder is trusted', async () => {
         const mockConfig = {
           isTrustedFolder: () => true,
-          getIdeMode: () => false,
           getDisableAlwaysAllow: () => false,
           getApprovalMode: () => 'default',
         } as unknown as Config;
@@ -461,7 +458,6 @@ describe('ToolConfirmationMessage', () => {
       it('should NOT show "allow always" when folder is untrusted', async () => {
         const mockConfig = {
           isTrustedFolder: () => false,
-          getIdeMode: () => false,
           getDisableAlwaysAllow: () => false,
           getApprovalMode: () => 'default',
         } as unknown as Config;
@@ -498,7 +494,6 @@ describe('ToolConfirmationMessage', () => {
     it('should NOT show "Allow for all future sessions" when setting is false (default)', async () => {
       const mockConfig = {
         isTrustedFolder: () => true,
-        getIdeMode: () => false,
         getDisableAlwaysAllow: () => false,
         getApprovalMode: () => 'default',
       } as unknown as Config;
@@ -526,7 +521,6 @@ describe('ToolConfirmationMessage', () => {
     it('should show "Allow for all future sessions" when trusted', async () => {
       const mockConfig = {
         isTrustedFolder: () => true,
-        getIdeMode: () => false,
         getDisableAlwaysAllow: () => false,
         getApprovalMode: () => 'default',
       } as unknown as Config;
@@ -566,17 +560,15 @@ describe('ToolConfirmationMessage', () => {
       newContent: 'b',
     };
 
-    it('should show "Modify with external editor" when NOT in IDE mode', async () => {
+    it('should show "Modify with external editor"', async () => {
       const mockConfig = {
         isTrustedFolder: () => true,
-        getIdeMode: () => false,
         getDisableAlwaysAllow: () => false,
         getApprovalMode: () => 'default',
       } as unknown as Config;
       vi.mocked(useToolActions).mockReturnValue({
         confirm: vi.fn(),
         cancel: vi.fn(),
-        isDiffingEnabled: false,
         isExpanded: vi.fn().mockReturnValue(false),
         toggleExpansion: vi.fn(),
         toggleAllExpansion: vi.fn(),
@@ -595,70 +587,6 @@ describe('ToolConfirmationMessage', () => {
       );
 
       expect(lastFrame()).toContain('Modify with external editor');
-      unmount();
-    });
-
-    it('should show "Modify with external editor" when in IDE mode but diffing is NOT enabled', async () => {
-      const mockConfig = {
-        isTrustedFolder: () => true,
-        getIdeMode: () => true,
-        getDisableAlwaysAllow: () => false,
-        getApprovalMode: () => 'default',
-      } as unknown as Config;
-      vi.mocked(useToolActions).mockReturnValue({
-        confirm: vi.fn(),
-        cancel: vi.fn(),
-        isDiffingEnabled: false,
-        isExpanded: vi.fn().mockReturnValue(false),
-        toggleExpansion: vi.fn(),
-        toggleAllExpansion: vi.fn(),
-      });
-
-      const { lastFrame, unmount } = await renderWithProviders(
-        <ToolConfirmationMessage
-          callId="test-call-id"
-          confirmationDetails={editConfirmationDetails}
-          config={mockConfig}
-          getPreferredEditor={vi.fn()}
-          availableTerminalHeight={30}
-          terminalWidth={80}
-          toolName="shell"
-        />,
-      );
-
-      expect(lastFrame()).toContain('Modify with external editor');
-      unmount();
-    });
-
-    it('should NOT show "Modify with external editor" when in IDE mode AND diffing is enabled', async () => {
-      const mockConfig = {
-        isTrustedFolder: () => true,
-        getIdeMode: () => true,
-        getDisableAlwaysAllow: () => false,
-        getApprovalMode: () => 'default',
-      } as unknown as Config;
-      vi.mocked(useToolActions).mockReturnValue({
-        confirm: vi.fn(),
-        cancel: vi.fn(),
-        isDiffingEnabled: true,
-        isExpanded: vi.fn().mockReturnValue(false),
-        toggleExpansion: vi.fn(),
-        toggleAllExpansion: vi.fn(),
-      });
-
-      const { lastFrame, unmount } = await renderWithProviders(
-        <ToolConfirmationMessage
-          callId="test-call-id"
-          confirmationDetails={editConfirmationDetails}
-          config={mockConfig}
-          getPreferredEditor={vi.fn()}
-          availableTerminalHeight={30}
-          terminalWidth={80}
-          toolName="shell"
-        />,
-      );
-
-      expect(lastFrame()).not.toContain('Modify with external editor');
       unmount();
     });
   });
@@ -865,7 +793,6 @@ describe('ToolConfirmationMessage', () => {
       vi.mocked(useToolActions).mockReturnValue({
         confirm: mockConfirm,
         cancel: vi.fn(),
-        isDiffingEnabled: false,
         isExpanded: vi.fn().mockReturnValue(false),
         toggleExpansion: vi.fn(),
         toggleAllExpansion: vi.fn(),

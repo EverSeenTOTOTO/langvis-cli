@@ -421,7 +421,6 @@ export interface ConfigParameters {
   noBrowser?: boolean;
   summarizeToolOutput?: Record<string, SummarizeToolOutputSettings>;
   folderTrust?: boolean;
-  ideMode?: boolean;
   loadMemoryFromIncludeDirectories?: boolean;
   includeDirectoryTree?: boolean;
   importFormat?: 'tree' | 'flat';
@@ -534,7 +533,6 @@ export class Config {
   private _activeModel: string;
   private readonly maxSessionTurns: number;
   private approvalMode: ApprovalMode;
-  private ideMode: boolean;
   /** Public for testing only. */
   readonly interactive: boolean;
   private readonly useBackgroundColor: boolean;
@@ -687,7 +685,6 @@ export class Config {
       params.approvalMode ??
       params.policyEngineConfig?.approvalMode ??
       ApprovalMode.DEFAULT;
-    this.ideMode = params.ideMode ?? false;
     this.interactive = params.interactive ?? true;
     this.useBackgroundColor = params.useBackgroundColor ?? false;
     this.useAlternateBuffer = params.useAlternateBuffer ?? false;
@@ -1557,10 +1554,6 @@ export class Config {
     return this.summarizeToolOutput;
   }
 
-  getIdeMode(): boolean {
-    return this.ideMode;
-  }
-
   getFolderTrust(): boolean {
     return this.folderTrust;
   }
@@ -1580,10 +1573,6 @@ export class Config {
       return this.trustedFolder;
     }
     return isTrusted ?? false;
-  }
-
-  setIdeMode(value: boolean): void {
-    this.ideMode = value;
   }
 
   getFileSystemService(): FileSystemService {

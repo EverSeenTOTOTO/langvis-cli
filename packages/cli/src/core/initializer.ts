@@ -5,14 +5,9 @@
  */
 
 import {
-  IdeClient,
-  IdeConnectionEvent,
-  IdeConnectionType,
-  logIdeConnection,
   type Config,
   StartSessionEvent,
   logCliConfiguration,
-  debugLogger,
 } from '@google/gemini-cli-core';
 import { type LoadedSettings } from '../config/settings.js';
 import { validateTheme } from './theme.js';
@@ -39,21 +34,6 @@ export async function initializeApp(
     config,
     new StartSessionEvent(config, config.getToolRegistry()),
   );
-
-  if (config.getIdeMode()) {
-    IdeClient.getInstance()
-      .then(async (ideClient) => {
-        await ideClient.connect();
-        logIdeConnection(
-          config,
-          new IdeConnectionEvent(IdeConnectionType.START),
-        );
-      })
-      .catch((e) => {
-        // We log locally if IDE connection setup fails in the background.
-        debugLogger.error('Failed to initialize IDE client:', e);
-      });
-  }
 
   return {
     themeError,

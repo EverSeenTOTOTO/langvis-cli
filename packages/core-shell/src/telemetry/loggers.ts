@@ -16,7 +16,6 @@ import type {
   ExtensionInstallEvent,
   ExtensionUninstallEvent,
   ExtensionUpdateEvent,
-  IdeConnectionEvent,
   MalformedJsonResponseEvent,
   ModelSlashCommandEvent,
   NetworkRetryAttemptEvent,
@@ -71,11 +70,6 @@ export function logSlashCommand(
 ): void {}
 
 export function logRewind(_config: Config, _event: RewindEvent): void {}
-
-export function logIdeConnection(
-  _config: Config,
-  _event: IdeConnectionEvent,
-): void {}
 
 export function logConversationFinishedEvent(
   _config: Config,

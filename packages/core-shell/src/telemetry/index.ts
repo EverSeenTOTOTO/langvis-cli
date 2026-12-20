@@ -40,8 +40,6 @@ export {
   StartSessionEvent,
   UserPromptEvent,
   RewindEvent,
-  IdeConnectionEvent,
-  IdeConnectionType,
   ModelSlashCommandEvent,
   ExtensionInstallEvent,
   ExtensionUninstallEvent,

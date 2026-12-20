@@ -65,7 +65,6 @@ describe('<ModelDialog />', () => {
     setModel: (model: string, isTemporary?: boolean) => Promise<void>;
     getModel: () => string;
     getHasAccessToPreviewModel: () => boolean;
-    getIdeMode: () => boolean;
     getGemini31LaunchedSync: () => boolean;
     getProModelNoAccess: () => Promise<boolean>;
     getProModelNoAccessSync: () => boolean;
@@ -85,7 +84,6 @@ describe('<ModelDialog />', () => {
     setModel: mockSetModel,
     getModel: mockGetModel,
     getHasAccessToPreviewModel: mockGetHasAccessToPreviewModel,
-    getIdeMode: () => false,
     getGemini31LaunchedSync: mockGetGemini31LaunchedSync,
     getProModelNoAccess: mockGetProModelNoAccess,
     getProModelNoAccessSync: mockGetProModelNoAccessSync,

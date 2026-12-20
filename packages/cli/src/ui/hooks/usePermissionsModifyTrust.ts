@@ -22,7 +22,6 @@ import { coreEvents } from '@google/gemini-cli-core';
 interface TrustState {
   currentTrustLevel: TrustLevel | undefined;
   isInheritedTrustFromParent: boolean;
-  isInheritedTrustFromIde: boolean;
 }
 
 function getInitialTrustState(
@@ -37,7 +36,6 @@ function getInitialTrustState(
     return {
       currentTrustLevel: explicitTrustLevel,
       isInheritedTrustFromParent: false,
-      isInheritedTrustFromIde: false,
     };
   }
 
@@ -53,7 +51,6 @@ function getInitialTrustState(
   return {
     currentTrustLevel: explicitTrustLevel,
     isInheritedTrustFromParent: !!(source === 'file' && isInheritedTrust),
-    isInheritedTrustFromIde: !!(source === 'ide' && isInheritedTrust),
   };
 }
 
@@ -82,9 +79,6 @@ export const usePermissionsModifyTrust = (
   >();
   const [isInheritedTrustFromParent] = useState(
     initialState.isInheritedTrustFromParent,
-  );
-  const [isInheritedTrustFromIde] = useState(
-    initialState.isInheritedTrustFromIde,
   );
   const [needsRestart, setNeedsRestart] = useState(false);
 
@@ -176,7 +170,6 @@ export const usePermissionsModifyTrust = (
     cwd,
     currentTrustLevel,
     isInheritedTrustFromParent,
-    isInheritedTrustFromIde,
     needsRestart,
     updateTrustLevel,
     commitTrustLevelChange,

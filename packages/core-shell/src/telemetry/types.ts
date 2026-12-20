@@ -325,32 +325,6 @@ export class NetworkRetryAttemptEvent implements BaseTelemetryEvent {
   }
 }
 
-export enum IdeConnectionType {
-  START = 'start',
-  SESSION = 'session',
-}
-
-export const EVENT_IDE_CONNECTION = 'gemini_cli.ide_connection';
-export class IdeConnectionEvent {
-  'event.name': 'ide_connection';
-  'event.timestamp': string;
-  connection_type: IdeConnectionType;
-
-  constructor(connection_type: IdeConnectionType) {
-    this['event.name'] = 'ide_connection';
-    this['event.timestamp'] = new Date().toISOString();
-    this.connection_type = connection_type;
-  }
-
-  toOpenTelemetryAttributes(_config: Config): LogAttributes {
-    return {};
-  }
-
-  toLogBody(): string {
-    return `Ide connection. Type: ${this.connection_type}.`;
-  }
-}
-
 export const EVENT_EXTENSION_INSTALL = 'gemini_cli.extension_install';
 export class ExtensionInstallEvent implements BaseTelemetryEvent {
   'event.name': 'extension_install';
@@ -660,8 +634,7 @@ export type TelemetryEvent =
   | StartSessionEvent
   | ConversationFinishedEvent
   | SlashCommandEvent
-  | RewindEvent
-  | IdeConnectionEvent;
+  | RewindEvent;
 
 export interface ServerDetails {
   address: string;

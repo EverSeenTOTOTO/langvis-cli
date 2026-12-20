@@ -20,7 +20,6 @@ describe('SettingsSchema', () => {
       const expectedSettings: Array<keyof Settings> = [
         'general',
         'ui',
-        'ide',
         'privacy',
         'telemetry',
         'model',
@@ -53,7 +52,6 @@ describe('SettingsSchema', () => {
       const nestedSettings: Array<keyof Settings> = [
         'general',
         'ui',
-        'ide',
         'privacy',
         'model',
         'context',
@@ -201,9 +199,6 @@ describe('SettingsSchema', () => {
       ).toBe(true);
       expect(getSettingsSchema().general.properties.vimMode.showInDialog).toBe(
         true,
-      );
-      expect(getSettingsSchema().ide.properties.enabled.showInDialog).toBe(
-        false,
       );
       expect(
         getSettingsSchema().ui.properties.hideWindowTitle.showInDialog,

@@ -56,7 +56,6 @@ export function PermissionsModifyTrustDialog({
     cwd,
     currentTrustLevel,
     isInheritedTrustFromParent,
-    isInheritedTrustFromIde,
     needsRestart,
     updateTrustLevel,
     commitTrustLevelChange,
@@ -110,13 +109,6 @@ export function PermissionsModifyTrustDialog({
               parent folders is trusted. It will remain trusted even if you set
               a different trust level here. To change this, you need to modify
               the trust setting in the parent folder.
-            </Text>
-          )}
-          {isInheritedTrustFromIde && (
-            <Text color={theme.text.secondary}>
-              Note: This folder behaves as a trusted folder because the
-              connected IDE workspace is trusted. It will remain trusted even if
-              you set a different trust level here.
             </Text>
           )}
         </Box>

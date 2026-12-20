@@ -23,7 +23,6 @@ import {
   SlashCommandStatus,
   ToolConfirmationOutcome,
   Storage,
-  IdeClient,
   coreEvents,
   CoreToolCallStatus,
 } from '@google/gemini-cli-core';
@@ -264,22 +263,6 @@ export const useSlashCommandProcessor = (
       return;
     }
 
-    const listener = () => {
-      reloadCommands();
-    };
-    let isActive = true;
-    let activeIdeClient: IdeClient | undefined;
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    (async () => {
-      const ideClient = await IdeClient.getInstance();
-      if (!isActive) {
-        return;
-      }
-      activeIdeClient = ideClient;
-      ideClient.addStatusChangeListener(listener);
-    })();
-
     // TODO: Ideally this would happen more directly inside the ExtensionLoader,
     // but the CommandService today is not conducive to that since it isn't a
     // long lived service but instead gets fully re-created based on reload
@@ -295,8 +278,6 @@ export const useSlashCommandProcessor = (
     coreEvents.on('extensionsStopping', extensionEventListener);
 
     return () => {
-      isActive = false;
-      activeIdeClient?.removeStatusChangeListener(listener);
       coreEvents.off('extensionsStarting', extensionEventListener);
       coreEvents.off('extensionsStopping', extensionEventListener);
     };

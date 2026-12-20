@@ -34,11 +34,6 @@ describe('<ContextSummaryDisplay />', () => {
   const baseProps = {
     geminiMdFileCount: 0,
     contextFileNames: [],
-    ideContext: {
-      workspaceState: {
-        openFiles: [],
-      },
-    },
     skillCount: 1,
   };
 
@@ -47,11 +42,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       geminiMdFileCount: 1,
       contextFileNames: ['GEMINI.md'],
-      ideContext: {
-        workspaceState: {
-          openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
-        },
-      },
     };
     const { lastFrame, unmount } = await renderWithWidth(120, props);
     expect(lastFrame()).toMatchSnapshot();
@@ -63,11 +53,6 @@ describe('<ContextSummaryDisplay />', () => {
       ...baseProps,
       geminiMdFileCount: 1,
       contextFileNames: ['GEMINI.md'],
-      ideContext: {
-        workspaceState: {
-          openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
-        },
-      },
     };
     const { lastFrame, unmount } = await renderWithWidth(60, props);
     expect(lastFrame()).toMatchSnapshot();
@@ -80,14 +65,9 @@ describe('<ContextSummaryDisplay />', () => {
       geminiMdFileCount: 0,
       contextFileNames: [],
       skillCount: 0,
-      ideContext: {
-        workspaceState: {
-          openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
-        },
-      },
     };
     const { lastFrame, unmount } = await renderWithWidth(60, props);
-    expect(lastFrame()).toMatchSnapshot();
+    expect(lastFrame({ allowEmpty: true })).toBe('');
     unmount();
   });
 });

@@ -2096,21 +2096,6 @@ describe('loadCliConfig acpMode and clientName', () => {
     vi.unstubAllEnvs();
   });
 
-  it('should set acpMode to true and detect clientName when --acp flag is used', async () => {
-    process.argv = ['node', 'script.js', '--acp'];
-    vi.stubEnv('TERM_PROGRAM', 'vscode');
-    vi.stubEnv('VSCODE_GIT_ASKPASS_MAIN', '');
-    vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', '');
-    const argv = await parseArguments(createTestMergedSettings());
-    const config = await loadCliConfig(
-      createTestMergedSettings(),
-      'test-session',
-      argv,
-    );
-    expect(config.getAcpMode()).toBe(true);
-    expect(config.getClientName()).toBe('acp-vscode');
-  });
-
   it('should set acpMode to true and set clientName to acp for generic terminals', async () => {
     process.argv = ['node', 'script.js', '--acp'];
     vi.stubEnv('TERM_PROGRAM', 'iTerm.app'); // Generic terminal

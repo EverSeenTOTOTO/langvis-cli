@@ -39,7 +39,6 @@ import {
   type HookDefinition,
   type HookEventName,
   type OutputFormat,
-  detectIdeFromEnv,
 } from '@google/gemini-cli-core';
 import {
   type Settings,
@@ -580,8 +579,6 @@ export async function loadCliConfig(
 
   const includeDirectoryTree = settings.context?.includeDirectoryTree ?? true;
 
-  const ideMode = settings.ide?.enabled ?? false;
-
   const folderTrust =
     process.env['GEMINI_CLI_INTEGRATION_TEST'] === 'true' ||
     process.env['VITEST'] === 'true'
@@ -824,15 +821,7 @@ export async function loadCliConfig(
 
   let clientName: string | undefined = undefined;
   if (isAcpMode) {
-    const ide = detectIdeFromEnv();
-    if (
-      ide &&
-      (ide.name !== 'vscode' || process.env['TERM_PROGRAM'] === 'vscode')
-    ) {
-      clientName = `acp-${ide.name}`;
-    } else {
-      clientName = 'acp';
-    }
+    clientName = 'acp';
   } else if (argv.isCommand) {
     clientName = 'cli-command';
   } else {
@@ -930,7 +919,6 @@ export async function loadCliConfig(
     contextManagement,
     noBrowser: !!process.env['NO_BROWSER'],
     summarizeToolOutput: settings.model?.summarizeToolOutput,
-    ideMode,
     folderTrust,
     interactive,
     trustedFolder,

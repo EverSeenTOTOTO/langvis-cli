@@ -44,12 +44,9 @@ import { ScrollProvider } from './contexts/ScrollProvider.js';
 import {
   type StartupWarning,
   type Config,
-  type IdeContext,
   type UserFeedbackPayload,
   type HookSystemMessagePayload,
   type AgentDefinition,
-  IdeClient,
-  ideContextStore,
   getErrorMessage,
   getAllGeminiMdFilenames,
   type ResumedSessionData,
@@ -114,7 +111,6 @@ import { Command } from './key/keyMatchers.js';
 import { useLoadingIndicator } from './hooks/useLoadingIndicator.js';
 import { useShellInactivityStatus } from './hooks/useShellInactivityStatus.js';
 import { useFolderTrust } from './hooks/useFolderTrust.js';
-import { useIdeTrustListener } from './hooks/useIdeTrustListener.js';
 import { appEvents, AppEvent, TransientMessageType } from '../utils/events.js';
 import {
   registerCleanup,
@@ -470,9 +466,6 @@ export const AppContainer = (props: AppContainerProps) => {
           ShellExecutionService.kill(pid),
         ),
       );
-
-      const ideClient = await IdeClient.getInstance();
-      await ideClient.disconnect();
 
       // Fire SessionEnd hook on cleanup (only if hooks are enabled)
       await config?.getHookSystem()?.fireSessionEndEvent(SessionEndReason.Exit);
@@ -1349,11 +1342,7 @@ export const AppContainer = (props: AppContainerProps) => {
       onRepeat: handleExitRepeat,
     });
 
-  const [ideContextState, setIdeContextState] = useState<
-    IdeContext | undefined
-  >();
   const [showEscapePrompt, setShowEscapePrompt] = useState(false);
-  const [showIdeRestartPrompt, setShowIdeRestartPrompt] = useState(false);
 
   const [transientMessage, showTransientMessage] = useTimedMessage<{
     text: string;
@@ -1372,10 +1361,6 @@ export const AppContainer = (props: AppContainerProps) => {
   const [isPolicyUpdateDialogOpen, setIsPolicyUpdateDialogOpen] = useState(
     !!policyUpdateConfirmationRequest,
   );
-  const {
-    needsRestart: ideNeedsRestart,
-    restartReason: ideTrustRestartReason,
-  } = useIdeTrustListener();
   useIncludeDirsTrust(config, isTrustedFolder, historyManager, setCustomDialog);
 
   const tabFocusTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -1430,19 +1415,6 @@ export const AppContainer = (props: AppContainerProps) => {
     setRawMode,
     shouldUseAlternateScreen,
   });
-
-  useEffect(() => {
-    if (ideNeedsRestart) {
-      // IDE trust changed, force a restart.
-      setShowIdeRestartPrompt(true);
-    }
-  }, [ideNeedsRestart]);
-
-  useEffect(() => {
-    const unsubscribe = ideContextStore.subscribe(setIdeContextState);
-    setIdeContextState(ideContextStore.get());
-    return unsubscribe;
-  }, []);
 
   useEffect(() => {
     const openDebugConsole = () => {
@@ -1592,14 +1564,6 @@ export const AppContainer = (props: AppContainerProps) => {
         });
         return true;
       } else if (
-        keyMatchers[Command.SHOW_IDE_CONTEXT_DETAIL](key) &&
-        config.getIdeMode() &&
-        ideContextState
-      ) {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        handleSlashCommand('/ide status');
-        return true;
-      } else if (
         keyMatchers[Command.SHOW_MORE_LINES](key) &&
         !enteringConstrainHeightMode
       ) {
@@ -1684,10 +1648,8 @@ export const AppContainer = (props: AppContainerProps) => {
       setConstrainHeight,
       setShowErrorDetails,
       config,
-      ideContextState,
       handleCtrlCPress,
       handleCtrlDPress,
-      handleSlashCommand,
       cancelOngoingRequest,
       activePtyId,
       handleSuspend,
@@ -1860,7 +1822,6 @@ export const AppContainer = (props: AppContainerProps) => {
     isAgentConfigDialogOpen ||
     isPermissionsDialogOpen ||
     isEditorDialogOpen ||
-    showIdeRestartPrompt ||
     isSessionBrowserOpen ||
     !!newAgents;
 
@@ -2131,7 +2092,6 @@ export const AppContainer = (props: AppContainerProps) => {
       constrainHeight,
       showErrorDetails,
       showFullTodos,
-      ideContextState,
       renderMarkdown,
       ctrlCPressedOnce: ctrlCPressCount >= 1,
       ctrlDPressedOnce: ctrlDPressCount >= 1,
@@ -2167,8 +2127,6 @@ export const AppContainer = (props: AppContainerProps) => {
       terminalHeight,
       mainControlsRef,
       rootUiRef,
-      showIdeRestartPrompt,
-      ideTrustRestartReason,
       isRestarting,
       extensionsUpdateState,
       activePtyId,
@@ -2236,7 +2194,6 @@ export const AppContainer = (props: AppContainerProps) => {
       constrainHeight,
       showErrorDetails,
       showFullTodos,
-      ideContextState,
       renderMarkdown,
       ctrlCPressCount,
       ctrlDPressCount,
@@ -2270,8 +2227,6 @@ export const AppContainer = (props: AppContainerProps) => {
       terminalHeight,
       mainControlsRef,
       rootUiRef,
-      showIdeRestartPrompt,
-      ideTrustRestartReason,
       isRestarting,
       currentModel,
       conversationUsage,
