@@ -3525,7 +3525,7 @@ describe('InputPrompt', () => {
         <TestInputPrompt {...props} />,
         {
           uiActions,
-          uiState: { activePtyId: 1, cleanUiDetailsVisible: false },
+          uiState: { cleanUiDetailsVisible: false },
         },
       );
 
@@ -3647,30 +3647,6 @@ describe('InputPrompt', () => {
         unmount();
       },
     );
-
-    it('should unfocus embedded shell on click', async () => {
-      props.buffer.setText('hello');
-      props.isEmbeddedShellFocused = true;
-
-      const { stdin, stdout, unmount } = await renderWithProviders(
-        <TestInputPrompt {...props} />,
-        { mouseEventsEnabled: true, uiActions },
-      );
-      await waitFor(() => {
-        expect(stdout.lastFrame()).toContain('hello');
-      });
-
-      await act(async () => {
-        // Click somewhere in the prompt
-        stdin.write(`\x1b[<0;5;2M`);
-      });
-
-      await waitFor(() => {
-        expect(mockSetEmbeddedShellFocused).toHaveBeenCalledWith(false);
-      });
-
-      unmount();
-    });
 
     it('should toggle paste expansion on double-click', async () => {
       vi.spyOn(Date, 'now').mockReturnValue(1000);
@@ -4070,16 +4046,6 @@ describe('InputPrompt', () => {
       await waitFor(() => expect(stdout.lastFrame()).toContain('*'));
       expect(stdout.lastFrame()).toMatchSnapshot();
       unmount();
-    });
-    it('should not show inverted cursor when shell is focused', async () => {
-      props.isEmbeddedShellFocused = true;
-      props.focus = false;
-      const renderResult = await renderWithProviders(
-        <TestInputPrompt {...props} />,
-      );
-      await renderResult.waitUntilReady();
-      await expect(renderResult).toMatchSvgSnapshot();
-      renderResult.unmount();
     });
   });
 

@@ -17,20 +17,18 @@ import type {
   SlashCommandActionReturn,
 } from '../ui/commands/types.js';
 import { CommandKind } from '../ui/commands/types.js';
-import { DefaultArgumentProcessor } from './prompt-processors/argumentProcessor.js';
+import {
+  DefaultArgumentProcessor,
+  ShorthandArgsProcessor,
+} from './prompt-processors/argumentProcessor.js';
 import type {
   IPromptProcessor,
   PromptPipelineContent,
 } from './prompt-processors/types.js';
 import {
   SHORTHAND_ARGS_PLACEHOLDER,
-  SHELL_INJECTION_TRIGGER,
   AT_FILE_INJECTION_TRIGGER,
 } from './prompt-processors/types.js';
-import {
-  ConfirmationRequiredError,
-  ShellProcessor,
-} from './prompt-processors/shellProcessor.js';
 import { AtFileProcessor } from './prompt-processors/atFileProcessor.js';
 import { sanitizeForDisplay } from '../ui/utils/textUtils.js';
 
@@ -311,9 +309,6 @@ export class FileCommandLoader implements ICommandLoader {
 
     const processors: IPromptProcessor[] = [];
     const usesArgs = validDef.prompt.includes(SHORTHAND_ARGS_PLACEHOLDER);
-    const usesShellInjection = validDef.prompt.includes(
-      SHELL_INJECTION_TRIGGER,
-    );
     const usesAtFileInjection = validDef.prompt.includes(
       AT_FILE_INJECTION_TRIGGER,
     );
@@ -325,15 +320,11 @@ export class FileCommandLoader implements ICommandLoader {
       processors.push(new AtFileProcessor(baseCommandName));
     }
 
-    // 2. Argument and Shell Injection.
-    // This runs after file content has been safely injected.
-    if (usesShellInjection || usesArgs) {
-      processors.push(new ShellProcessor(baseCommandName));
-    }
-
-    // 3. Default Argument Handling.
-    // Appends the raw invocation if no explicit {{args}} are used.
-    if (!usesArgs) {
+    // 2. Argument Handling: {{args}} is replaced with the raw arguments;
+    // otherwise the raw invocation is appended for the model to parse.
+    if (usesArgs) {
+      processors.push(new ShorthandArgsProcessor());
+    } else {
       processors.push(new DefaultArgumentProcessor());
     }
 
@@ -358,36 +349,17 @@ export class FileCommandLoader implements ICommandLoader {
           };
         }
 
-        try {
-          let processedContent: PromptPipelineContent = [
-            { text: validDef.prompt },
-          ];
-          for (const processor of processors) {
-            processedContent = await processor.process(
-              processedContent,
-              context,
-            );
-          }
-
-          return {
-            type: 'submit_prompt',
-            content: processedContent,
-          };
-        } catch (e) {
-          // Check if it's our specific error type
-          if (e instanceof ConfirmationRequiredError) {
-            // Halt and request confirmation from the UI layer.
-            return {
-              type: 'confirm_shell_commands',
-              commandsToConfirm: e.commandsToConfirm,
-              originalInvocation: {
-                raw: context.invocation.raw,
-              },
-            };
-          }
-          // Re-throw other errors to be handled by the global error handler.
-          throw e;
+        let processedContent: PromptPipelineContent = [
+          { text: validDef.prompt },
+        ];
+        for (const processor of processors) {
+          processedContent = await processor.process(processedContent, context);
         }
+
+        return {
+          type: 'submit_prompt',
+          content: processedContent,
+        };
       },
     };
   }

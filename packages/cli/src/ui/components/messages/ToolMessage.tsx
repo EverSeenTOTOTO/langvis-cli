@@ -15,14 +15,8 @@ import {
   TrailingIndicator,
   McpProgressIndicator,
   type TextEmphasis,
-  STATUS_INDICATOR_WIDTH,
-  isThisShellFocusable as checkIsShellFocusable,
-  isThisShellFocused as checkIsShellFocused,
-  useFocusHint,
-  FocusHint,
 } from './ToolShared.js';
-import { type Config, CoreToolCallStatus, Kind } from '@google/gemini-cli-core';
-import { ShellInputPrompt } from '../ShellInputPrompt.js';
+import { CoreToolCallStatus, Kind } from '@google/gemini-cli-core';
 import { SUBAGENT_MAX_LINES } from '../../constants.js';
 import { useToolActions } from '../../contexts/ToolActionsContext.js';
 
@@ -36,10 +30,6 @@ export interface ToolMessageProps extends IndividualToolCallDisplay {
   isFirst: boolean;
   borderColor: string;
   borderDimColor: boolean;
-  activeShellPtyId?: number | null;
-  embeddedShellFocused?: boolean;
-  ptyId?: number;
-  config?: Config;
 }
 
 export const ToolMessage: React.FC<ToolMessageProps> = ({
@@ -56,10 +46,6 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
   isFirst,
   borderColor,
   borderDimColor,
-  activeShellPtyId,
-  embeddedShellFocused,
-  ptyId,
-  config,
   progressMessage,
   originalRequestName,
   progress,
@@ -70,22 +56,6 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
   const isExpanded =
     (isExpandedInContext ? isExpandedInContext(callId) : false) ||
     availableTerminalHeight === undefined;
-
-  const isThisShellFocused = checkIsShellFocused(
-    name,
-    status,
-    ptyId,
-    activeShellPtyId,
-    embeddedShellFocused,
-  );
-
-  const isThisShellFocusable = checkIsShellFocusable(name, status, config);
-
-  const { shouldShowFocusHint } = useFocusHint(
-    isThisShellFocusable,
-    isThisShellFocused,
-    resultDisplay,
-  );
 
   return (
     // It is crucial we don't replace this <> with a Box because otherwise the
@@ -98,11 +68,7 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
         borderColor={borderColor}
         borderDimColor={borderDimColor}
       >
-        <ToolStatusIndicator
-          status={status}
-          name={name}
-          isFocused={isThisShellFocused}
-        />
+        <ToolStatusIndicator status={status} name={name} />
         <ToolInfo
           name={name}
           status={status}
@@ -111,10 +77,6 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
           progressMessage={progressMessage}
           originalRequestName={originalRequestName}
           isExpanded={isExpanded}
-        />
-        <FocusHint
-          shouldShowFocusHint={shouldShowFocusHint}
-          isThisShellFocused={isThisShellFocused}
         />
         {emphasis === 'high' && <TrailingIndicator />}
       </StickyHeader>
@@ -143,7 +105,6 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
           availableTerminalHeight={availableTerminalHeight}
           terminalWidth={terminalWidth}
           renderOutputAsMarkdown={renderOutputAsMarkdown}
-          hasFocus={isThisShellFocused}
           maxLines={
             kind === Kind.Agent && availableTerminalHeight !== undefined
               ? SUBAGENT_MAX_LINES
@@ -151,14 +112,6 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
           }
           overflowDirection={kind === Kind.Agent ? 'bottom' : 'top'}
         />
-        {isThisShellFocused && config && (
-          <Box paddingLeft={STATUS_INDICATOR_WIDTH} marginTop={1}>
-            <ShellInputPrompt
-              activeShellPtyId={activeShellPtyId ?? null}
-              focus={embeddedShellFocused}
-            />
-          </Box>
-        )}
       </Box>
     </>
   );

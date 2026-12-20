@@ -5,41 +5,12 @@
  */
 
 import type React from 'react';
-import { createContext, useContext, useCallback } from 'react';
-import {
-  ToolConfirmationOutcome,
-  MessageBusType,
-  type Config,
-  type ToolConfirmationPayload,
-  type SerializableConfirmationDetails,
-  debugLogger,
-} from '@google/gemini-cli-core';
-import type { IndividualToolCallDisplay } from '../types.js';
+import { createContext, useContext } from 'react';
 
-type LegacyConfirmationDetails = SerializableConfirmationDetails & {
-  onConfirm: (
-    outcome: ToolConfirmationOutcome,
-    payload?: ToolConfirmationPayload,
-  ) => Promise<void>;
-};
-
-function hasLegacyCallback(
-  details: SerializableConfirmationDetails | undefined,
-): details is LegacyConfirmationDetails {
-  return (
-    !!details &&
-    'onConfirm' in details &&
-    typeof details.onConfirm === 'function'
-  );
-}
+// langvis：本地工具审批（confirm / cancel 走 MessageBus）已随本地工具循环删除，
+// 这里只剩工具组的展开/收起状态。
 
 interface ToolActionsContextValue {
-  confirm: (
-    callId: string,
-    outcome: ToolConfirmationOutcome,
-    payload?: ToolConfirmationPayload,
-  ) => Promise<void>;
-  cancel: (callId: string) => Promise<void>;
   isExpanded: (callId: string) => boolean;
   toggleExpansion: (callId: string) => void;
   toggleAllExpansion: (callIds: string[]) => void;
@@ -57,8 +28,6 @@ export const useToolActions = (): ToolActionsContextValue => {
 
 interface ToolActionsProviderProps {
   children: React.ReactNode;
-  config: Config;
-  toolCalls: IndividualToolCallDisplay[];
   isExpanded: (callId: string) => boolean;
   toggleExpansion: (callId: string) => void;
   toggleAllExpansion: (callIds: string[]) => void;
@@ -67,67 +36,11 @@ interface ToolActionsProviderProps {
 export const ToolActionsProvider: React.FC<ToolActionsProviderProps> = (
   props: ToolActionsProviderProps,
 ) => {
-  const {
-    children,
-    config,
-    toolCalls,
-    isExpanded,
-    toggleExpansion,
-    toggleAllExpansion,
-  } = props;
-
-  const confirm = useCallback(
-    async (
-      callId: string,
-      outcome: ToolConfirmationOutcome,
-      payload?: ToolConfirmationPayload,
-    ) => {
-      const tool = toolCalls.find((t) => t.callId === callId);
-      if (!tool) {
-        debugLogger.warn(`ToolActions: Tool ${callId} not found`);
-        return;
-      }
-
-      const details = tool.confirmationDetails;
-
-      // Dispatch via Event Bus
-      if (tool.correlationId) {
-        await config.getMessageBus().publish({
-          type: MessageBusType.TOOL_CONFIRMATION_RESPONSE,
-          correlationId: tool.correlationId,
-          confirmed: outcome !== ToolConfirmationOutcome.Cancel,
-          requiresUserConfirmation: false,
-          outcome,
-          payload,
-        });
-        return;
-      }
-
-      // Fallback: Legacy Callback
-      if (hasLegacyCallback(details)) {
-        await details.onConfirm(outcome, payload);
-        return;
-      }
-
-      debugLogger.warn(
-        `ToolActions: No correlationId or callback for ${callId}`,
-      );
-    },
-    [config, toolCalls],
-  );
-
-  const cancel = useCallback(
-    async (callId: string) => {
-      await confirm(callId, ToolConfirmationOutcome.Cancel);
-    },
-    [confirm],
-  );
+  const { children, isExpanded, toggleExpansion, toggleAllExpansion } = props;
 
   return (
     <ToolActionsContext.Provider
       value={{
-        confirm,
-        cancel,
         isExpanded,
         toggleExpansion,
         toggleAllExpansion,

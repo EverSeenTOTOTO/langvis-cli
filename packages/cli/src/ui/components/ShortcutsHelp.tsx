@@ -19,10 +19,8 @@ type ShortcutItem = {
 };
 
 const buildShortcutItems = (): ShortcutItem[] => [
-  { key: '!', description: 'shell mode' },
   { key: '@', description: 'select file or folder' },
   { key: 'Double Esc', description: 'clear & rewind' },
-  { key: formatCommand(Command.FOCUS_SHELL_INPUT), description: 'focus UI' },
   { key: formatCommand(Command.TOGGLE_YOLO), description: 'YOLO mode' },
   {
     key: formatCommand(Command.CYCLE_APPROVAL_MODE),
@@ -64,17 +62,15 @@ export const ShortcutsHelp: React.FC = () => {
   const itemsForDisplay = isNarrow
     ? items
     : [
-        // Keep first column stable: !, @, Esc Esc, Tab Tab.
+        // Three columns, filled column by column so the first column stays stable.
         items[0],
-        items[5],
+        items[3],
         items[6],
         items[1],
         items[4],
         items[7],
         items[2],
-        items[8],
-        items[9],
-        items[3],
+        items[5],
       ];
 
   return (

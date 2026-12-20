@@ -79,7 +79,6 @@ import {
 } from './utils/sessionUtils.js';
 import { deleteSession, listSessions } from './utils/sessions.js';
 import { setupTerminalAndTheme } from './utils/terminalTheme.js';
-import { cleanupBackgroundLogs } from './utils/logCleanup.js';
 import { SlashCommandConflictHandler } from './services/SlashCommandConflictHandler.js';
 
 export function validateDnsResolutionOrder(
@@ -352,11 +351,7 @@ export async function main() {
   loadSettingsHandle?.end();
 
   const cleanupOpsHandle = startupProfiler.start('cleanup_ops');
-  Promise.all([
-    cleanupCheckpoints(),
-    cleanupToolOutputFiles(settings.merged),
-    cleanupBackgroundLogs(),
-  ])
+  Promise.all([cleanupCheckpoints(), cleanupToolOutputFiles(settings.merged)])
     .catch((e) => {
       debugLogger.error('Early cleanup failed:', e);
     })

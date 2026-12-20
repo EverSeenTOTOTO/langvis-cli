@@ -15,8 +15,6 @@ import { useUIState } from '../contexts/UIStateContext.js';
 import { useFlickerDetector } from '../hooks/useFlickerDetector.js';
 import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
 import { CopyModeWarning } from '../components/CopyModeWarning.js';
-import { BackgroundTaskDisplay } from '../components/BackgroundTaskDisplay.js';
-import { StreamingState } from '../types.js';
 import { useInputState } from '../contexts/InputContext.js';
 
 export const DefaultAppLayout: React.FC = () => {
@@ -39,25 +37,6 @@ export const DefaultAppLayout: React.FC = () => {
       ref={uiState.rootUiRef}
     >
       <MainContent />
-
-      {uiState.isBackgroundTaskVisible &&
-        uiState.backgroundTasks.size > 0 &&
-        uiState.activeBackgroundTaskPid &&
-        uiState.backgroundTaskHeight > 0 &&
-        uiState.streamingState !== StreamingState.WaitingForConfirmation && (
-          <Box height={uiState.backgroundTaskHeight} flexShrink={0}>
-            <BackgroundTaskDisplay
-              shells={uiState.backgroundTasks}
-              activePid={uiState.activeBackgroundTaskPid}
-              width={uiState.terminalWidth}
-              height={uiState.backgroundTaskHeight}
-              isFocused={
-                uiState.embeddedShellFocused && !uiState.dialogsVisible
-              }
-              isListOpenProp={uiState.isBackgroundTaskListOpen}
-            />
-          </Box>
-        )}
       <Box
         flexDirection="column"
         ref={uiState.mainControlsRef}

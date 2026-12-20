@@ -84,7 +84,6 @@ export interface CommandContext {
      */
     setConfirmationRequest: (value: ConfirmationRequest | null) => void;
     removeComponent: () => void;
-    toggleBackgroundTasks: () => void;
     toggleShortcutsHelp: () => void;
   };
   // Session-specific data

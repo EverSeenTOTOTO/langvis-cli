@@ -182,7 +182,6 @@ describe('useSlashCommandProcessor', () => {
             toggleCorgiMode: vi.fn(),
             toggleVoiceMode: vi.fn(),
             toggleDebugProfiler: vi.fn(),
-            toggleBackgroundTasks: vi.fn(),
             toggleShortcutsHelp: vi.fn(),
             setText: vi.fn(),
           },

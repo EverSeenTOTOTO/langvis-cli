@@ -8,7 +8,6 @@ import type { GeminiClient } from '../core/client.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import type { ToolRegistry } from '../tools/tool-registry.js';
 import type { ResourceRegistry } from '../resources/resource-registry.js';
-import type { SandboxManager } from '../services/sandboxManager.js';
 import type { Config } from './config.js';
 
 /**
@@ -38,5 +37,4 @@ export interface AgentLoopContext {
   readonly geminiClient: GeminiClient;
 
   /** The service used to prepare commands for sandboxed execution. */
-  readonly sandboxManager: SandboxManager;
 }

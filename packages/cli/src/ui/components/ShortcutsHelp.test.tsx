@@ -48,16 +48,9 @@ describe('ShortcutsHelp', () => {
           width,
         },
       );
-      expect(lastFrame()).toContain('shell mode');
+      expect(lastFrame()).toContain('select file or folder');
       expect(lastFrame()).toMatchSnapshot();
       unmount();
     },
   );
-
-  it('always shows Tab focus UI shortcut', async () => {
-    const rendered = await renderWithProviders(<ShortcutsHelp />);
-
-    expect(rendered.lastFrame()).toContain('Tab focus UI');
-    rendered.unmount();
-  });
 });

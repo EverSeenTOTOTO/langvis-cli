@@ -14,13 +14,10 @@ import type {
 } from '../../types.js';
 import { ToolCallStatus, mapCoreStatusToDisplayStatus } from '../../types.js';
 import { ToolMessage } from './ToolMessage.js';
-import { ShellToolMessage } from './ShellToolMessage.js';
 import { TopicMessage, isTopicTool } from './TopicMessage.js';
 import { SubagentGroupDisplay } from './SubagentGroupDisplay.js';
 import { DenseToolMessage } from './DenseToolMessage.js';
 import { theme } from '../../semantic-colors.js';
-import { useConfig } from '../../contexts/ConfigContext.js';
-import { isShellTool } from './ToolShared.js';
 import {
   isVisibleInToolGroup,
   Kind,
@@ -133,31 +130,11 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
     [allToolCalls, isLowErrorVerbosity],
   );
 
-  const {
-    activePtyId,
-    embeddedShellFocused,
-    backgroundTasks,
-    pendingHistoryItems,
-  } = useUIState();
-
-  const config = useConfig();
+  const { pendingHistoryItems } = useUIState();
 
   const { borderColor, borderDimColor } = useMemo(
-    () =>
-      getToolGroupBorderAppearance(
-        item,
-        activePtyId,
-        embeddedShellFocused,
-        pendingHistoryItems,
-        backgroundTasks,
-      ),
-    [
-      item,
-      activePtyId,
-      embeddedShellFocused,
-      pendingHistoryItems,
-      backgroundTasks,
-    ],
+    () => getToolGroupBorderAppearance(item, pendingHistoryItems),
+    [item, pendingHistoryItems],
   );
 
   const groupedTools = useMemo(() => {
@@ -424,7 +401,6 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
         }
 
         const tool = group;
-        const isShellToolCall = isShellTool(tool.name);
 
         const commonProps = {
           ...tool,
@@ -446,8 +422,6 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
                 <Box marginBottom={1}>
                   <TopicMessage {...commonProps} />
                 </Box>
-              ) : isShellToolCall ? (
-                <ShellToolMessage {...commonProps} config={config} />
               ) : (
                 <ToolMessage {...commonProps} />
               )}

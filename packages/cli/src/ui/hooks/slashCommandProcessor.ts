@@ -58,7 +58,6 @@ interface SlashCommandProcessorActions {
   toggleCorgiMode: () => void;
   toggleVoiceMode: () => void;
   toggleDebugProfiler: () => void;
-  toggleBackgroundTasks: () => void;
   toggleShortcutsHelp: () => void;
   setText: (text: string) => void;
 }
@@ -212,7 +211,6 @@ export const useSlashCommandProcessor = (
         openAgentConfigDialog: actions.openAgentConfigDialog,
         setConfirmationRequest,
         removeComponent: () => setCustomDialog(null),
-        toggleBackgroundTasks: actions.toggleBackgroundTasks,
         toggleShortcutsHelp: actions.toggleShortcutsHelp,
       },
       session: {

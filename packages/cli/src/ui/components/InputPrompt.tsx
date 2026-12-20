@@ -129,7 +129,6 @@ export interface InputPromptProps {
   vimHandleInput?: (key: Key) => boolean;
   vimEnabled?: boolean;
   vimMode?: VimMode;
-  isEmbeddedShellFocused?: boolean;
   setQueueErrorMessage: (message: string | null) => void;
   streamingState: StreamingState;
   popAllMessages?: () => string | undefined;
@@ -219,7 +218,6 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
   vimHandleInput,
   vimEnabled,
   vimMode,
-  isEmbeddedShellFocused,
   setQueueErrorMessage,
   streamingState,
   popAllMessages,
@@ -243,20 +241,12 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
   const kittyProtocol = useKittyKeyboardProtocol();
   const isShellFocused = useShellFocusState();
   const {
-    setEmbeddedShellFocused,
     setShortcutsHelpVisible,
     toggleCleanUiDetailsVisible,
     setVoiceModeEnabled,
   } = useUIActions();
-  const {
-    terminalWidth,
-    activePtyId,
-    history,
-    backgroundTasks,
-    backgroundTaskHeight,
-    shortcutsHelpVisible,
-    isVoiceModeEnabled,
-  } = useUIState();
+  const { terminalWidth, history, shortcutsHelpVisible, isVoiceModeEnabled } =
+    useUIState();
   const [suppressCompletion, setSuppressCompletion] = useState(false);
   const { handlePress: registerPlainTabPress, resetCount: resetPlainTabPress } =
     useRepeatedKeyPress({
@@ -374,8 +364,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
     return `  Type your message or ${voiceAction} (Esc to exit)`;
   }, [isVoiceModeEnabled, placeholder]);
 
-  const showCursor =
-    focus && isShellFocused && !isEmbeddedShellFocused && !copyModeEnabled;
+  const showCursor = focus && isShellFocused && !copyModeEnabled;
 
   useEffect(() => {
     appEvents.emit(AppEvent.ScrollToBottom);
@@ -595,9 +584,6 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
     innerBoxRef,
     (_event, relX, relY) => {
       setSuppressCompletion(true);
-      if (isEmbeddedShellFocused) {
-        setEmbeddedShellFocused(false);
-      }
       const currentScrollTop = Math.round(
         listRef.current?.getScrollState().scrollTop ?? buffer.visualScrollRow,
       );
@@ -902,16 +888,6 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         if (handled) return true;
       }
 
-      if (
-        key.sequence === '!' &&
-        buffer.text === '' &&
-        !(completion.showSuggestions && isShellSuggestionsVisible)
-      ) {
-        setShellModeActive(!shellModeActive);
-        buffer.setText(''); // Clear the '!' from input
-        resetTurnBaseline();
-        return true;
-      }
       if (keyMatchers[Command.ESCAPE](key)) {
         const cancelSearch = (
           setActive: (active: boolean) => void,
@@ -1322,21 +1298,6 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         return true;
       }
 
-      if (keyMatchers[Command.TOGGLE_BACKGROUND_SHELL](key)) {
-        return false;
-      }
-
-      if (keyMatchers[Command.FOCUS_SHELL_INPUT](key)) {
-        if (
-          activePtyId ||
-          (backgroundTasks.size > 0 && backgroundTaskHeight > 0)
-        ) {
-          setEmbeddedShellFocused(true);
-          return true;
-        }
-        return false;
-      }
-
       // Fall back to the text buffer's default input handling for all other keys
       const handled = buffer.handleInput(key);
 
@@ -1392,13 +1353,8 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
       setQueueErrorMessage,
       resetReverseSearchCompletionState,
       setBannerVisible,
-      activePtyId,
-      setEmbeddedShellFocused,
-      backgroundTasks.size,
-      backgroundTaskHeight,
       streamingState,
       handleEscPress,
-      resetTurnBaseline,
       registerPlainTabPress,
       resetPlainTabPress,
       toggleCleanUiDetailsVisible,
@@ -1412,7 +1368,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
     ],
   );
   useKeypress(handleInput, {
-    isActive: !isEmbeddedShellFocused && !copyModeEnabled,
+    isActive: !copyModeEnabled,
     priority: true,
   });
 
@@ -1779,10 +1735,9 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
     </Box>
   ) : null;
 
-  const borderColor =
-    isShellFocused && !isEmbeddedShellFocused
-      ? (statusColor ?? theme.ui.focus)
-      : theme.border.default;
+  const borderColor = isShellFocused
+    ? (statusColor ?? theme.ui.focus)
+    : theme.border.default;
 
   return (
     <>

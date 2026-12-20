@@ -9,7 +9,6 @@
 // 语义默认值（交互开、扩展/沙箱/遥测关、模型走构造参数）。
 // 真正的会话/模型/工具状态由 langvis 后端持有，本壳不落地。
 
-import { z } from 'zod';
 import type { EventEmitter } from 'node:events';
 import type { GenerateContentParameters } from '@google/genai';
 import { Storage } from './storage.js';
@@ -28,14 +27,6 @@ import {
   StandardFileSystemService,
   type FileSystemService,
 } from '../services/fileSystemService.js';
-import type {
-  ShellExecutionConfig,
-  ShellOutputEvent,
-} from '../services/shellExecutionService.js';
-import {
-  NoopSandboxManager,
-  type SandboxManager,
-} from '../services/sandboxManager.js';
 import { InjectionService } from './injectionService.js';
 import { TelemetryTarget } from '../telemetry/index.js';
 import { OutputFormat } from '../output/types.js';
@@ -79,7 +70,6 @@ import {
   getLangvisSkills,
 } from '../langvis/models.js';
 import { langvisClient } from '../langvis/agent-protocol.js';
-import type { EnvironmentSanitizationConfig } from '../services/environmentSanitization.js';
 import {
   DEFAULT_FILE_FILTERING_OPTIONS,
   type FileFilteringOptions,
@@ -252,43 +242,6 @@ export enum AuthProviderType {
   SERVICE_ACCOUNT_IMPERSONATION = 'service_account_impersonation',
 }
 
-export interface SandboxConfig {
-  enabled: boolean;
-  allowedPaths?: string[];
-  includeDirectories?: string[];
-  networkAccess?: boolean;
-  command?:
-    | 'docker'
-    | 'podman'
-    | 'sandbox-exec'
-    | 'runsc'
-    | 'lxc'
-    | 'windows-native';
-  image?: string;
-}
-
-export const ConfigSchema = z.object({
-  sandbox: z
-    .object({
-      enabled: z.boolean().default(false),
-      allowedPaths: z.array(z.string()).default([]),
-      includeDirectories: z.array(z.string()).default([]),
-      networkAccess: z.boolean().default(false),
-      command: z
-        .enum([
-          'docker',
-          'podman',
-          'sandbox-exec',
-          'runsc',
-          'lxc',
-          'windows-native',
-        ])
-        .optional(),
-      image: z.string().optional(),
-    })
-    .optional(),
-});
-
 export interface WorktreeSettings {
   name: string;
   path: string;
@@ -300,8 +253,6 @@ export interface ConfigParameters {
   clientName?: string;
   clientVersion?: string;
   embeddingModel?: string;
-  sandbox?: SandboxConfig;
-  toolSandboxing?: boolean;
   targetDir: string;
   debugMode: boolean;
   question?: string;
@@ -343,9 +294,6 @@ export interface ConfigParameters {
   acpMode?: boolean;
   listSessions?: boolean;
   deleteSession?: string;
-  allowedEnvironmentVariables?: string[];
-  blockedEnvironmentVariables?: string[];
-  enableEnvironmentVariableRedaction?: boolean;
   noBrowser?: boolean;
   summarizeToolOutput?: Record<string, SummarizeToolOutputSettings>;
   folderTrust?: boolean;
@@ -361,10 +309,7 @@ export interface ConfigParameters {
   useTerminalBuffer?: boolean;
   useRenderProcess?: boolean;
   useRipgrep?: boolean;
-  enableInteractiveShell?: boolean;
-  shellBackgroundCompletionBehavior?: string;
   skipNextSpeakerCheck?: boolean;
-  shellExecutionConfig?: ShellExecutionConfig;
   truncateToolOutputThreshold?: number;
   eventEmitter?: EventEmitter;
   useWriteTodos?: boolean;
@@ -381,7 +326,6 @@ export interface ConfigParameters {
   fakeResponses?: string;
   fakeResponsesNonStrict?: string;
   recordResponses?: string;
-  ptyInfo?: string;
   disableYoloMode?: boolean;
   disableAlwaysAllow?: boolean;
   voiceMode?: boolean;
@@ -460,16 +404,13 @@ export class Config {
   private readonly folderTrust: boolean;
   private readonly trustedFolder: boolean | undefined;
   private readonly acpMode: boolean;
-  private readonly sandbox: SandboxConfig | undefined;
   private readonly checkpointing: boolean;
   private readonly proxy: string | undefined;
   private readonly bugCommand: BugCommandSettings | undefined;
   private readonly listSessions: boolean;
   private readonly deleteSession: string | undefined;
   private readonly useRipgrep: boolean;
-  private readonly enableInteractiveShell: boolean;
   private readonly skipNextSpeakerCheck: boolean;
-  private readonly shellExecutionConfig: ShellExecutionConfig;
   private readonly outputSettings: OutputSettings | undefined;
   private readonly gemmaModelRouter: GemmaModelRouterSettings;
   private readonly disableYoloMode: boolean;
@@ -515,9 +456,6 @@ export class Config {
   private readonly summarizeToolOutput:
     | Record<string, SummarizeToolOutputSettings>
     | undefined;
-  private readonly allowedEnvironmentVariables: string[];
-  private readonly blockedEnvironmentVariables: string[];
-  private readonly enableEnvironmentVariableRedaction: boolean;
   private readonly usageStatisticsEnabled: boolean;
   private readonly onModelChange: ((model: string) => void) | undefined;
 
@@ -593,16 +531,13 @@ export class Config {
     this.folderTrust = params.folderTrust ?? false;
     this.trustedFolder = params.trustedFolder;
     this.acpMode = params.acpMode ?? false;
-    this.sandbox = params.sandbox;
     this.checkpointing = params.checkpointing ?? false;
     this.proxy = params.proxy;
     this.bugCommand = params.bugCommand;
     this.listSessions = params.listSessions ?? false;
     this.deleteSession = params.deleteSession;
     this.useRipgrep = params.useRipgrep ?? false;
-    this.enableInteractiveShell = params.enableInteractiveShell ?? false;
     this.skipNextSpeakerCheck = params.skipNextSpeakerCheck ?? false;
-    this.shellExecutionConfig = params.shellExecutionConfig ?? {};
     this.outputSettings = params.output;
     this.gemmaModelRouter = params.gemmaModelRouter ?? { enabled: false };
     this.disableYoloMode = params.disableYoloMode ?? false;
@@ -654,10 +589,6 @@ export class Config {
     this.vertexAiRouting = params.vertexAiRouting;
     this.embeddingModel = params.embeddingModel ?? 'text-embedding-004';
     this.summarizeToolOutput = params.summarizeToolOutput;
-    this.allowedEnvironmentVariables = params.allowedEnvironmentVariables ?? [];
-    this.blockedEnvironmentVariables = params.blockedEnvironmentVariables ?? [];
-    this.enableEnvironmentVariableRedaction =
-      params.enableEnvironmentVariableRedaction ?? false;
     this.usageStatisticsEnabled = params.usageStatisticsEnabled ?? false;
     this.onModelChange = params.onModelChange;
 
@@ -729,10 +660,6 @@ export class Config {
     // agent 路径下无本地 client——惰性 GeminiClient 壳（no-op/空返回，legacy 专属方法才抛）
     this._geminiClient ??= new GeminiClient(this);
     return this._geminiClient;
-  }
-
-  get sandboxManager(): SandboxManager {
-    return new NoopSandboxManager();
   }
 
   get clientVersion(): string {
@@ -920,26 +847,6 @@ export class Config {
     return this.embeddingModel;
   }
 
-  getSandbox(): SandboxConfig | undefined {
-    return this.sandbox;
-  }
-
-  getSandboxEnabled(): boolean {
-    return false;
-  }
-
-  getSandboxAllowedPaths(): string[] {
-    return [...(this.sandbox?.allowedPaths ?? [])];
-  }
-
-  getSandboxNetworkAccess(): boolean {
-    return this.sandbox?.networkAccess ?? false;
-  }
-
-  isRestrictiveSandbox(): boolean {
-    return false;
-  }
-
   getTargetDir(): string {
     return this.targetDir;
   }
@@ -1042,15 +949,6 @@ export class Config {
 
   getToolCallCommand(): string | undefined {
     return undefined;
-  }
-
-  get sanitizationConfig(): EnvironmentSanitizationConfig {
-    return {
-      allowedEnvironmentVariables: this.allowedEnvironmentVariables,
-      blockedEnvironmentVariables: this.blockedEnvironmentVariables,
-      enableEnvironmentVariableRedaction:
-        this.enableEnvironmentVariableRedaction,
-    };
   }
 
   getUserMemory(): string | HierarchicalMemory {
@@ -1509,10 +1407,6 @@ export class Config {
     return undefined;
   }
 
-  isInteractiveShellEnabled(): boolean {
-    return this.enableInteractiveShell;
-  }
-
   isSkillsSupportEnabled(): boolean {
     return this.skillsSupport;
   }
@@ -1545,14 +1439,6 @@ export class Config {
     return this.useRenderProcess;
   }
 
-  getEnableInteractiveShell(): boolean {
-    return this.enableInteractiveShell;
-  }
-
-  getShellBackgroundCompletionBehavior(): 'inject' | 'notify' | 'silent' {
-    return 'notify';
-  }
-
   getSkipNextSpeakerCheck(): boolean {
     return this.skipNextSpeakerCheck;
   }
@@ -1571,14 +1457,6 @@ export class Config {
 
   getShellToolInactivityTimeout(): number {
     return 30_000;
-  }
-
-  getShellExecutionConfig(): ShellExecutionConfig {
-    return this.shellExecutionConfig;
-  }
-
-  setShellExecutionConfig(config: Partial<ShellExecutionConfig>): void {
-    Object.assign(this.shellExecutionConfig, config);
   }
 
   getScreenReader(): boolean {
@@ -1673,10 +1551,6 @@ export class Config {
 
   getVertexAiRouting(): VertexAiRoutingConfig | undefined {
     return this.vertexAiRouting;
-  }
-
-  getShellOutputEvents(): AsyncIterableIterator<ShellOutputEvent> {
-    return (async function* () {})() as AsyncIterableIterator<ShellOutputEvent>;
   }
 
   getContentGenerator(): ContentGenerator {

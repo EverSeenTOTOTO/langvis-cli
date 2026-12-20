@@ -12,7 +12,6 @@ import { Text, useIsScreenReaderEnabled, type DOMElement } from 'ink';
 import { App } from './App.js';
 import { type UIState } from './contexts/UIStateContext.js';
 import { StreamingState } from './types.js';
-import { makeFakeConfig, CoreToolCallStatus } from '@google/gemini-cli-core';
 
 vi.mock('ink', async (importOriginal) => {
   const original = await importOriginal<typeof import('ink')>();
@@ -88,7 +87,6 @@ describe('App', () => {
       defaultText: 'Mock Banner Text',
       warningText: '',
     },
-    backgroundTasks: new Map(),
   };
 
   it('should render main content and composer when not quitting', async () => {
@@ -201,59 +199,6 @@ describe('App', () => {
     expect(lastFrame()).toContain('Tips for getting started');
     expect(lastFrame()).toContain('Notifications');
     expect(lastFrame()).toContain('Composer');
-    unmount();
-  });
-
-  it('should render ToolConfirmationQueue along with Composer when tool is confirming and experiment is on', async () => {
-    (useIsScreenReaderEnabled as Mock).mockReturnValue(false);
-
-    const toolCalls = [
-      {
-        callId: 'call-1',
-        name: 'ls',
-        description: 'list directory',
-        status: CoreToolCallStatus.AwaitingApproval,
-        resultDisplay: '',
-        confirmationDetails: {
-          type: 'exec' as const,
-          title: 'Confirm execution',
-          command: 'ls',
-          rootCommand: 'ls',
-          rootCommands: ['ls'],
-        },
-      },
-    ];
-
-    const stateWithConfirmingTool = {
-      ...mockUIState,
-      pendingHistoryItems: [
-        {
-          type: 'tool_group',
-          tools: toolCalls,
-        },
-      ],
-      pendingGeminiHistoryItems: [
-        {
-          type: 'tool_group',
-          tools: toolCalls,
-        },
-      ],
-    } as UIState;
-
-    const configWithExperiment = makeFakeConfig({ useAlternateBuffer: true });
-    vi.spyOn(configWithExperiment, 'isTrustedFolder').mockReturnValue(true);
-
-    const { lastFrame, unmount } = await renderWithProviders(<App />, {
-      uiState: stateWithConfirmingTool,
-      config: configWithExperiment,
-      settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
-    });
-
-    expect(lastFrame()).toContain('Tips for getting started');
-    expect(lastFrame()).toContain('Notifications');
-    expect(lastFrame()).toContain('Action Required'); // From ToolConfirmationQueue
-    expect(lastFrame()).toContain('Composer');
-    expect(lastFrame()).toMatchSnapshot();
     unmount();
   });
 

@@ -36,7 +36,7 @@ describe('getToolGroupBorderAppearance', () => {
         },
       ] as IndividualToolCallDisplay[],
     };
-    const appearance = getToolGroupBorderAppearance(item, undefined, false, []);
+    const appearance = getToolGroupBorderAppearance(item);
     expect(appearance.borderColor).toBe(theme.status.warning);
     expect(appearance.borderDimColor).toBe(true);
   });
@@ -59,12 +59,7 @@ describe('getToolGroupBorderAppearance', () => {
     };
     const allPendingItems = [pendingItem, sliceItem];
 
-    const appearance = getToolGroupBorderAppearance(
-      sliceItem,
-      undefined,
-      false,
-      allPendingItems,
-    );
+    const appearance = getToolGroupBorderAppearance(sliceItem, allPendingItems);
 
     // It should match the pendingItem appearance
     expect(appearance.borderColor).toBe(theme.status.warning);
@@ -83,27 +78,8 @@ describe('getToolGroupBorderAppearance', () => {
         },
       ] as IndividualToolCallDisplay[],
     };
-    const appearance = getToolGroupBorderAppearance(item, undefined, false, []);
+    const appearance = getToolGroupBorderAppearance(item);
     expect(appearance.borderColor).toBe(theme.ui.active);
-    expect(appearance.borderDimColor).toBe(true);
-  });
-
-  it('should use focus color for focused shell tools', () => {
-    const ptyId = 123;
-    const item = {
-      type: 'tool_group' as const,
-      tools: [
-        {
-          name: 'run_shell_command',
-          status: CoreToolCallStatus.Executing,
-          resultDisplay: '',
-          callId: 'call-1',
-          ptyId,
-        },
-      ] as IndividualToolCallDisplay[],
-    };
-    const appearance = getToolGroupBorderAppearance(item, ptyId, true, []);
-    expect(appearance.borderColor).toBe(theme.ui.focus);
     expect(appearance.borderDimColor).toBe(false);
   });
 });

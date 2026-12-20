@@ -49,12 +49,10 @@ import {
   getAllGeminiMdFilenames,
   type ResumedSessionData,
   recordExitFail,
-  ShellExecutionService,
   debugLogger,
   isValidEditorType,
   coreEvents,
   CoreEvent,
-  flattenMemory,
   type MemoryChangedPayload,
   disableMouseEvents,
   enterAlternateScreen,
@@ -94,9 +92,7 @@ import { basename } from 'node:path';
 import { computeTerminalTitle } from '../utils/windowTitle.js';
 import { useTextBuffer } from './components/shared/text-buffer.js';
 import { useLogger } from './hooks/useLogger.js';
-import { useGeminiStream } from './hooks/useGeminiStream.js';
 import { useAgentStream } from './hooks/useAgentStream.js';
-import { type BackgroundTask } from './hooks/useExecutionLifecycle.js';
 import { useVim } from './hooks/vim.js';
 import { type InitializationResult } from '../core/initializer.js';
 import { startAutoMemoryIfEnabled } from '../utils/autoMemory.js';
@@ -105,7 +101,6 @@ import { useKeypress, type Key } from './hooks/useKeypress.js';
 import { KeypressPriority } from './contexts/KeypressContext.js';
 import { Command } from './key/keyMatchers.js';
 import { useLoadingIndicator } from './hooks/useLoadingIndicator.js';
-import { useShellInactivityStatus } from './hooks/useShellInactivityStatus.js';
 import { useFolderTrust } from './hooks/useFolderTrust.js';
 import { appEvents, AppEvent, TransientMessageType } from '../utils/events.js';
 import {
@@ -128,7 +123,6 @@ import { useSettings } from './contexts/SettingsContext.js';
 import { terminalCapabilityManager } from './utils/terminalCapabilityManager.js';
 import { useInputHistoryStore } from './hooks/useInputHistoryStore.js';
 import { useBanner } from './hooks/useBanner.js';
-import { useBackgroundTaskManager } from './hooks/useBackgroundTaskManager.js';
 import {
   WARNING_PROMPT_DURATION_MS,
   QUEUE_ERROR_DISPLAY_DURATION_MS,
@@ -150,7 +144,6 @@ import {
   getLastTurnToolCallIds,
   isToolExecuting,
   isToolAwaitingConfirmation,
-  getAllToolCalls,
 } from './utils/historyUtils.js';
 
 interface AppContainerProps {
@@ -171,18 +164,6 @@ import { useKeyMatchers } from './hooks/useKeyMatchers.js';
 import { InputContext } from './contexts/InputContext.js';
 import { schemaToQuestions } from './utils/schemaToQuestions.js';
 import { AskUserDialog } from './components/AskUserDialog.js';
-
-/**
- * The fraction of the terminal width to allocate to the shell.
- * This provides horizontal padding.
- */
-const SHELL_WIDTH_FRACTION = 0.89;
-
-/**
- * The number of lines to subtract from the available terminal height
- * for the shell. This provides vertical padding and space for other UI elements.
- */
-const SHELL_HEIGHT_PADDING = 10;
 
 export const AppContainer = (props: AppContainerProps) => {
   const isHelpDismissKey = useIsHelpDismissKey();
@@ -226,16 +207,12 @@ export const AppContainer = (props: AppContainerProps) => {
     initializationResult.themeError,
   );
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
-  const [embeddedShellFocused, setEmbeddedShellFocused] = useState(false);
   const [showDebugProfiler, setShowDebugProfiler] = useState(false);
   const [customDialog, setCustomDialog] = useState<React.ReactNode | null>(
     null,
   );
   const [copyModeEnabled, setCopyModeEnabled] = useState(false);
   const [pendingRestorePrompt, setPendingRestorePrompt] = useState(false);
-  const toggleBackgroundTasksRef = useRef<() => void>(() => {});
-  const isBackgroundTaskVisibleRef = useRef<boolean>(false);
-  const backgroundTasksRef = useRef<Map<number, BackgroundTask>>(new Map());
 
   const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set());
 
@@ -270,10 +247,10 @@ export const AppContainer = (props: AppContainerProps) => {
     [expandedTools],
   );
 
-  const [shellModeActive, setShellModeActive] = useState(false);
   const [isVoiceModeEnabled, setVoiceModeEnabled] = useState(false);
-  const [modelSwitchedFromQuotaError, setModelSwitchedFromQuotaError] =
-    useState<boolean>(false);
+  // langvis：本地 shell 模式已删（! 不再切换），composer 的 shell 态管道下一轮随补全一起清。
+  const shellModeActive = false;
+  const setShellModeActive = useCallback((_value: boolean) => {}, []);
   const [historyRemountKey, setHistoryRemountKey] = useState(0);
   const [settingsNonce, setSettingsNonce] = useState(0);
   const [isTrustedFolder, setIsTrustedFolder] = useState<boolean | undefined>(
@@ -419,13 +396,6 @@ export const AppContainer = (props: AppContainerProps) => {
     const cleanupFn = async () => {
       // Turn off mouse scroll.
       disableMouseEvents();
-
-      // Kill all background shells
-      await Promise.all(
-        Array.from(backgroundTasksRef.current.keys()).map((pid) =>
-          ShellExecutionService.kill(pid),
-        ),
-      );
     };
     registerCleanup(cleanupFn);
 
@@ -489,7 +459,6 @@ export const AppContainer = (props: AppContainerProps) => {
     stdin,
     setRawMode,
     escapePastedPaths: true,
-    shellModeActive,
     getPreferredEditor,
   });
   const bufferRef = useRef(buffer);
@@ -620,9 +589,6 @@ export const AppContainer = (props: AppContainerProps) => {
 
   const { toggleVimEnabled } = useVimMode();
 
-  const setIsBackgroundTaskListOpenRef = useRef<(open: boolean) => void>(
-    () => {},
-  );
   const [shortcutsHelpVisible, setShortcutsHelpVisible] = useState(false);
 
   const {
@@ -654,17 +620,6 @@ export const AppContainer = (props: AppContainerProps) => {
       toggleCorgiMode: () => setCorgiMode((prev) => !prev),
       toggleVoiceMode: () => setVoiceModeEnabled((prev) => !prev),
       toggleDebugProfiler,
-      toggleBackgroundTasks: () => {
-        toggleBackgroundTasksRef.current();
-        if (!isBackgroundTaskVisibleRef.current) {
-          setEmbeddedShellFocused(true);
-          if (backgroundTasksRef.current.size > 1) {
-            setIsBackgroundTaskListOpenRef.current(true);
-          } else {
-            setIsBackgroundTaskListOpenRef.current(false);
-          }
-        }
-      },
       toggleShortcutsHelp: () => setShortcutsHelpVisible((visible) => !visible),
       setText: stableSetText,
     }),
@@ -710,52 +665,6 @@ export const AppContainer = (props: AppContainerProps) => {
 
   const [permissionConfirmationRequest, setPermissionConfirmationRequest] =
     useState<PermissionConfirmationRequest | null>(null);
-
-  const performMemoryRefresh = useCallback(async () => {
-    historyManager.addItem(
-      {
-        type: MessageType.INFO,
-        text: 'Refreshing hierarchical memory (GEMINI.md or other context files)...',
-      },
-      Date.now(),
-    );
-    try {
-      await config.getMemoryContextManager()?.refresh();
-      config.updateSystemInstructionIfInitialized();
-      const flattenedMemory = flattenMemory(config.getUserMemory());
-      const fileCount = config.getGeminiMdFileCount();
-
-      historyManager.addItem(
-        {
-          type: MessageType.INFO,
-          text: `Memory reloaded successfully. ${
-            flattenedMemory.length > 0
-              ? `Loaded ${flattenedMemory.length} characters from ${fileCount} file(s)`
-              : 'No memory content found'
-          }`,
-        },
-        Date.now(),
-      );
-      if (config.getDebugMode()) {
-        debugLogger.log(
-          `[DEBUG] Refreshed memory content in config: ${flattenedMemory.substring(
-            0,
-            200,
-          )}...`,
-        );
-      }
-    } catch (error) {
-      const errorMessage = getErrorMessage(error);
-      historyManager.addItem(
-        {
-          type: MessageType.ERROR,
-          text: `Error refreshing memory: ${errorMessage}`,
-        },
-        Date.now(),
-      );
-      debugLogger.warn('Error refreshing memory:', error);
-    }
-  }, [config, historyManager]);
 
   const cancelHandlerRef = useRef<
     (shouldRestorePrompt?: boolean, clearBuffer?: boolean) => void
@@ -818,48 +727,22 @@ export const AppContainer = (props: AppContainerProps) => {
     };
   }, [config]);
 
+  // langvis：只有 AgentProtocol 一条流（streamAgent 恒启用），本地循环已删。
   const streamAgent = useMemo(
-    () =>
-      config?.getAgentSessionInteractiveEnabled()
-        ? new LegacyAgentProtocol({ config, getPreferredEditor })
-        : undefined,
+    () => new LegacyAgentProtocol({ config, getPreferredEditor }),
     [config, getPreferredEditor],
   );
 
-  const activeStream = streamAgent
-    ? // eslint-disable-next-line react-hooks/rules-of-hooks
-      useAgentStream({
-        config,
-        agent: streamAgent,
-        addItem: historyManager.addItem,
-        clearItems: historyManager.clearItems,
-        refreshStatic,
-        onCancelSubmit,
-        isShellFocused: embeddedShellFocused,
-        logger,
-        handleSlashCommand,
-      })
-    : // eslint-disable-next-line react-hooks/rules-of-hooks
-      useGeminiStream(
-        config.getGeminiClient(),
-        historyManager.history,
-        historyManager.addItem,
-        config,
-        settings,
-        setDebugMessage,
-        handleSlashCommand,
-        shellModeActive,
-        getPreferredEditor,
-        performMemoryRefresh,
-        modelSwitchedFromQuotaError,
-        setModelSwitchedFromQuotaError,
-        onCancelSubmit,
-        setEmbeddedShellFocused,
-        terminalWidth,
-        terminalHeight,
-        embeddedShellFocused,
-        consumePendingHints,
-      );
+  const activeStream = useAgentStream({
+    config,
+    agent: streamAgent,
+    addItem: historyManager.addItem,
+    clearItems: historyManager.clearItems,
+    refreshStatic,
+    onCancelSubmit,
+    logger,
+    handleSlashCommand,
+  });
 
   const {
     streamingState,
@@ -871,16 +754,7 @@ export const AppContainer = (props: AppContainerProps) => {
     pendingElicitation,
     submitElicitation,
     cancelElicitation,
-    pendingToolCalls,
     handleApprovalModeChange,
-    activePtyId,
-    lastOutputTime,
-    backgroundTaskCount,
-    isBackgroundTaskVisible,
-    toggleBackgroundTasks,
-    backgroundCurrentExecution,
-    backgroundTasks,
-    dismissBackgroundTask,
     retryStatus,
     conversationUsage,
   } = activeStream;
@@ -908,46 +782,6 @@ export const AppContainer = (props: AppContainerProps) => {
     () => [...pendingSlashCommandHistoryItems, ...pendingGeminiHistoryItems],
     [pendingSlashCommandHistoryItems, pendingGeminiHistoryItems],
   );
-
-  toggleBackgroundTasksRef.current = toggleBackgroundTasks;
-  isBackgroundTaskVisibleRef.current = isBackgroundTaskVisible;
-  backgroundTasksRef.current = backgroundTasks;
-
-  const {
-    activeBackgroundTaskPid,
-    setIsBackgroundTaskListOpen,
-    isBackgroundTaskListOpen,
-    setActiveBackgroundTaskPid,
-    backgroundTaskHeight,
-  } = useBackgroundTaskManager({
-    backgroundTasks,
-    backgroundTaskCount,
-    isBackgroundTaskVisible,
-    activePtyId,
-    embeddedShellFocused,
-    setEmbeddedShellFocused,
-    terminalHeight,
-  });
-
-  setIsBackgroundTaskListOpenRef.current = setIsBackgroundTaskListOpen;
-
-  const lastOutputTimeRef = useRef(0);
-
-  useEffect(() => {
-    lastOutputTimeRef.current = lastOutputTime;
-  }, [lastOutputTime]);
-
-  const { shouldShowFocusHint, inactivityStatus } = useShellInactivityStatus({
-    activePtyId,
-    lastOutputTime,
-    streamingState,
-    pendingToolCalls,
-    embeddedShellFocused,
-    isInteractiveShellEnabled: config.isInteractiveShellEnabled(),
-  });
-
-  const shouldShowActionRequiredTitle = inactivityStatus === 'action_required';
-  const shouldShowSilentWorkingTitle = inactivityStatus === 'silent_working';
 
   const handleApprovalModeChangeWithUiReveal = useCallback(
     (mode: ApprovalMode) => {
@@ -1211,24 +1045,6 @@ export const AppContainer = (props: AppContainerProps) => {
     }
   }, []);
 
-  // Compute available terminal height based on stable controls measurement
-  const availableTerminalHeight = Math.max(
-    0,
-    terminalHeight - stableControlsHeight - backgroundTaskHeight - 1,
-  );
-
-  config.setShellExecutionConfig({
-    terminalWidth: Math.floor(terminalWidth * SHELL_WIDTH_FRACTION),
-    terminalHeight: Math.max(
-      Math.floor(availableTerminalHeight - SHELL_HEIGHT_PADDING),
-      1,
-    ),
-    pager: settings.merged.tools.shell.pager,
-    showColor: settings.merged.tools.shell.showColor,
-    sanitizationConfig: config.sanitizationConfig,
-    sandboxManager: config.sandboxManager,
-  });
-
   const { isFocused, hasReceivedFocusEvent } = useFocus();
 
   // Context file names computation
@@ -1310,8 +1126,6 @@ export const AppContainer = (props: AppContainerProps) => {
 
   useIncludeDirsTrust(config, isTrustedFolder, historyManager, setCustomDialog);
 
-  const tabFocusTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
   useEffect(() => {
     const handleTransientMessage = (payload: {
       message: string;
@@ -1341,9 +1155,6 @@ export const AppContainer = (props: AppContainerProps) => {
       appEvents.off(AppEvent.TransientMessage, handleTransientMessage);
       appEvents.off(AppEvent.SelectionWarning, handleSelectionWarning);
       appEvents.off(AppEvent.PasteTimeout, handlePasteTimeout);
-      if (tabFocusTimeoutRef.current) {
-        clearTimeout(tabFocusTimeoutRef.current);
-      }
     };
   }, [showTransientMessage]);
 
@@ -1518,75 +1329,6 @@ export const AppContainer = (props: AppContainerProps) => {
         toggleLastTurnTools();
         refreshStatic();
         return true;
-      } else if (
-        (keyMatchers[Command.FOCUS_SHELL_INPUT](key) ||
-          keyMatchers[Command.UNFOCUS_BACKGROUND_SHELL_LIST](key)) &&
-        (activePtyId || (isBackgroundTaskVisible && backgroundTasks.size > 0))
-      ) {
-        if (embeddedShellFocused) {
-          const capturedTime = lastOutputTimeRef.current;
-          if (tabFocusTimeoutRef.current)
-            clearTimeout(tabFocusTimeoutRef.current);
-          tabFocusTimeoutRef.current = setTimeout(() => {
-            if (lastOutputTimeRef.current === capturedTime) {
-              setEmbeddedShellFocused(false);
-            } else {
-              showTransientMessage({
-                text: 'Use Shift+Tab to unfocus',
-                type: TransientMessageType.Warning,
-              });
-            }
-          }, 150);
-          return false;
-        }
-
-        const isIdle = Date.now() - lastOutputTimeRef.current >= 100;
-
-        if (isIdle && !activePtyId && !isBackgroundTaskVisible) {
-          if (tabFocusTimeoutRef.current)
-            clearTimeout(tabFocusTimeoutRef.current);
-          toggleBackgroundTasks();
-          setEmbeddedShellFocused(true);
-          if (backgroundTasks.size > 1) setIsBackgroundTaskListOpen(true);
-          return true;
-        }
-
-        setEmbeddedShellFocused(true);
-        return true;
-      } else if (
-        keyMatchers[Command.UNFOCUS_SHELL_INPUT](key) ||
-        keyMatchers[Command.UNFOCUS_BACKGROUND_SHELL](key)
-      ) {
-        if (embeddedShellFocused) {
-          setEmbeddedShellFocused(false);
-          return true;
-        }
-        return false;
-      } else if (keyMatchers[Command.TOGGLE_BACKGROUND_SHELL](key)) {
-        if (activePtyId) {
-          backgroundCurrentExecution();
-          // After backgrounding, we explicitly do NOT show or focus the background UI.
-        } else {
-          toggleBackgroundTasks();
-          // Toggle focus based on intent: if we were hiding, unfocus; if showing, focus.
-          if (!isBackgroundTaskVisible && backgroundTasks.size > 0) {
-            setEmbeddedShellFocused(true);
-            if (backgroundTasks.size > 1) {
-              setIsBackgroundTaskListOpen(true);
-            }
-          } else {
-            setEmbeddedShellFocused(false);
-          }
-        }
-        return true;
-      } else if (keyMatchers[Command.TOGGLE_BACKGROUND_SHELL_LIST](key)) {
-        if (backgroundTasks.size > 0 && isBackgroundTaskVisible) {
-          if (!embeddedShellFocused) {
-            setEmbeddedShellFocused(true);
-          }
-          setIsBackgroundTaskListOpen(true);
-        }
-        return true;
       }
       return false;
     },
@@ -1598,21 +1340,12 @@ export const AppContainer = (props: AppContainerProps) => {
       handleCtrlCPress,
       handleCtrlDPress,
       cancelOngoingRequest,
-      activePtyId,
       handleSuspend,
-      embeddedShellFocused,
       settings.merged.general.debugKeystrokeLogging,
       refreshStatic,
       setCopyModeEnabled,
-      tabFocusTimeoutRef,
       isAlternateBuffer,
       shortcutsHelpVisible,
-      backgroundCurrentExecution,
-      toggleBackgroundTasks,
-      backgroundTasks,
-      isBackgroundTaskVisible,
-      setIsBackgroundTaskListOpen,
-      lastOutputTimeRef,
       showTransientMessage,
       settings.merged.general.devtools,
       showErrorDetails,
@@ -1665,9 +1398,8 @@ export const AppContainer = (props: AppContainerProps) => {
     const paddedTitle = computeTerminalTitle({
       streamingState,
       thoughtSubject: thought?.subject,
-      isConfirming:
-        !!commandConfirmationRequest || shouldShowActionRequiredTitle,
-      isSilentWorking: shouldShowSilentWorkingTitle,
+      isConfirming: !!commandConfirmationRequest,
+      isSilentWorking: false,
       folderName: basename(config.getTargetDir()),
       showThoughts: !!settings.merged.ui.showStatusInTitle,
       useDynamicTitle: settings.merged.ui.dynamicWindowTitle,
@@ -1683,8 +1415,6 @@ export const AppContainer = (props: AppContainerProps) => {
     streamingState,
     thought,
     commandConfirmationRequest,
-    shouldShowActionRequiredTitle,
-    shouldShowSilentWorkingTitle,
     settings.merged.ui.showStatusInTitle,
     settings.merged.ui.dynamicWindowTitle,
     settings.merged.ui.hideWindowTitle,
@@ -1771,9 +1501,7 @@ export const AppContainer = (props: AppContainerProps) => {
   const showStatusWit = loadingPhrases === 'witty' || loadingPhrases === 'all';
 
   const showLoadingIndicator =
-    (!embeddedShellFocused || isBackgroundTaskVisible) &&
-    streamingState === StreamingState.Responding &&
-    !hasPendingActionRequired;
+    streamingState === StreamingState.Responding && !hasPendingActionRequired;
 
   let estimatedStatusLength = 0;
   if (showLoadingIndicator) {
@@ -1788,7 +1516,6 @@ export const AppContainer = (props: AppContainerProps) => {
   const { elapsedTime, currentLoadingPhrase, currentTip, currentWittyPhrase } =
     useLoadingIndicator({
       streamingState,
-      shouldShowFocusHint,
       retryStatus,
       showTips: showStatusTips,
       showWit: showStatusWit,
@@ -1837,7 +1564,7 @@ export const AppContainer = (props: AppContainerProps) => {
       config,
       addItem: historyManager.addItem,
       onApprovalModeChange: handleApprovalModeChangeWithUiReveal,
-      isActive: !embeddedShellFocused,
+      isActive: true,
     });
 
   useRunEventNotifications({
@@ -1894,11 +1621,6 @@ export const AppContainer = (props: AppContainerProps) => {
     pendingHintCount,
   ]);
 
-  const allToolCalls = useMemo(
-    () => getAllToolCalls(pendingHistoryItems),
-    [pendingHistoryItems],
-  );
-
   const [geminiMdFileCount, setGeminiMdFileCount] = useState<number>(
     config.getGeminiMdFileCount(),
   );
@@ -1954,6 +1676,11 @@ export const AppContainer = (props: AppContainerProps) => {
       inputWidth,
       suggestionsWidth,
     ],
+  );
+
+  const availableTerminalHeight = Math.max(
+    0,
+    terminalHeight - stableControlsHeight - 1,
   );
 
   const uiState: UIState = useMemo(
@@ -2034,10 +1761,6 @@ export const AppContainer = (props: AppContainerProps) => {
       mainControlsRef,
       rootUiRef,
       isRestarting,
-      activePtyId,
-      backgroundTaskCount,
-      isBackgroundTaskVisible,
-      embeddedShellFocused,
       showDebugProfiler,
       customDialog: customDialog ?? elicitationDialog,
       transientMessage,
@@ -2045,10 +1768,6 @@ export const AppContainer = (props: AppContainerProps) => {
       bannerVisible,
       terminalBackgroundColor: config.getTerminalBackground(),
       settingsNonce,
-      backgroundTasks,
-      activeBackgroundTaskPid,
-      backgroundTaskHeight,
-      isBackgroundTaskListOpen,
       newAgents,
       showIsExpandableHint,
       hintMode:
@@ -2130,11 +1849,7 @@ export const AppContainer = (props: AppContainerProps) => {
       isRestarting,
       currentModel,
       conversationUsage,
-      activePtyId,
-      backgroundTaskCount,
-      isBackgroundTaskVisible,
       historyManager,
-      embeddedShellFocused,
       showDebugProfiler,
       customDialog,
       transientMessage,
@@ -2142,10 +1857,6 @@ export const AppContainer = (props: AppContainerProps) => {
       bannerVisible,
       config,
       settingsNonce,
-      backgroundTaskHeight,
-      isBackgroundTaskListOpen,
-      activeBackgroundTaskPid,
-      backgroundTasks,
       showIsExpandableHint,
       elicitationDialog,
       newAgents,
@@ -2157,6 +1868,7 @@ export const AppContainer = (props: AppContainerProps) => {
       handleThemeSelect,
       closeThemeDialog,
       handleThemeHighlight,
+      setShellModeActive,
       handleEditorSelect,
       exitEditorDialog,
       closeSettingsDialog,
@@ -2167,7 +1879,6 @@ export const AppContainer = (props: AppContainerProps) => {
       closeAgentConfigDialog,
       openPermissionsDialog,
       closePermissionsDialog,
-      setShellModeActive,
       vimHandleInput,
       handleFolderTrustSelect,
       setConstrainHeight,
@@ -2188,10 +1899,6 @@ export const AppContainer = (props: AppContainerProps) => {
       toggleCleanUiDetailsVisible,
       revealCleanUiDetailsTemporarily,
       handleWarning,
-      setEmbeddedShellFocused,
-      dismissBackgroundTask,
-      setActiveBackgroundTaskPid,
-      setIsBackgroundTaskListOpen,
       onHintInput: () => {},
       onHintBackspace: () => {},
       onHintClear: () => {},
@@ -2228,6 +1935,7 @@ export const AppContainer = (props: AppContainerProps) => {
       handleThemeSelect,
       closeThemeDialog,
       handleThemeHighlight,
+      setShellModeActive,
       handleEditorSelect,
       exitEditorDialog,
       closeSettingsDialog,
@@ -2238,7 +1946,6 @@ export const AppContainer = (props: AppContainerProps) => {
       closeAgentConfigDialog,
       openPermissionsDialog,
       closePermissionsDialog,
-      setShellModeActive,
       vimHandleInput,
       handleFolderTrustSelect,
       setConstrainHeight,
@@ -2259,10 +1966,6 @@ export const AppContainer = (props: AppContainerProps) => {
       toggleCleanUiDetailsVisible,
       revealCleanUiDetailsTemporarily,
       handleWarning,
-      setEmbeddedShellFocused,
-      dismissBackgroundTask,
-      setActiveBackgroundTaskPid,
-      setIsBackgroundTaskListOpen,
       newAgents,
       config,
       historyManager,
@@ -2283,8 +1986,6 @@ export const AppContainer = (props: AppContainerProps) => {
               }}
             >
               <ToolActionsProvider
-                config={config}
-                toolCalls={allToolCalls}
                 isExpanded={isExpanded}
                 toggleExpansion={toggleExpansion}
                 toggleAllExpansion={toggleAllExpansion}

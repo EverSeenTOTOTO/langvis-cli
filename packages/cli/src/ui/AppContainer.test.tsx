@@ -18,7 +18,6 @@ import { waitFor } from '../test-utils/async.js';
 import { act, useContext } from 'react';
 import { AppContainer } from './AppContainer.js';
 import { SettingsContext } from './contexts/SettingsContext.js';
-import { type TrackedToolCall } from './hooks/useToolScheduler.js';
 import {
   type Config,
   makeFakeConfig,
@@ -155,7 +154,7 @@ vi.mock('./hooks/useConsoleMessages.js');
 vi.mock('./hooks/useTerminalSize.js', () => ({
   useTerminalSize: vi.fn(() => ({ columns: 80, rows: 24 })),
 }));
-vi.mock('./hooks/useGeminiStream.js');
+vi.mock('./hooks/useAgentStream.js');
 vi.mock('./hooks/vim.js');
 vi.mock('./hooks/useFocus.js');
 vi.mock('./hooks/useBracketedPaste.js');
@@ -181,12 +180,6 @@ vi.mock('./hooks/useBanner.js', () => ({
     ).replace(/\\n/g, '\n'),
   })),
 }));
-vi.mock('./hooks/useShellInactivityStatus.js', () => ({
-  useShellInactivityStatus: vi.fn(() => ({
-    shouldShowFocusHint: false,
-    inactivityStatus: 'none',
-  })),
-}));
 vi.mock('../utils/terminalNotifications.js', () => ({
   notifyViaTerminal: terminalNotificationsMocks.notifyViaTerminal,
   isNotificationsEnabled: terminalNotificationsMocks.isNotificationsEnabled,
@@ -199,7 +192,6 @@ vi.mock('./hooks/useTerminalTheme.js', () => ({
 }));
 
 import { useTerminalTheme } from './hooks/useTerminalTheme.js';
-import { useShellInactivityStatus } from './hooks/useShellInactivityStatus.js';
 import { useFocus } from './hooks/useFocus.js';
 
 // Mock external utilities
@@ -215,7 +207,7 @@ import { useSettingsCommand } from './hooks/useSettingsCommand.js';
 import { useModelCommand } from './hooks/useModelCommand.js';
 import { useSlashCommandProcessor } from './hooks/slashCommandProcessor.js';
 import { useErrorCount } from './hooks/useConsoleMessages.js';
-import { useGeminiStream } from './hooks/useGeminiStream.js';
+import { useAgentStream } from './hooks/useAgentStream.js';
 import { useVim } from './hooks/vim.js';
 import { useFolderTrust } from './hooks/useFolderTrust.js';
 import { useMessageQueue } from './hooks/useMessageQueue.js';
@@ -290,7 +282,7 @@ describe('AppContainer State Management', () => {
   const mockedUseModelCommand = useModelCommand as Mock;
   const mockedUseSlashCommandProcessor = useSlashCommandProcessor as Mock;
   const mockedUseConsoleMessages = useErrorCount as Mock;
-  const mockedUseGeminiStream = useGeminiStream as Mock;
+  const mockedUseGeminiStream = useAgentStream as Mock;
   const mockedUseVim = useVim as Mock;
   const mockedUseFolderTrust = useFolderTrust as Mock;
   const mockedUseMessageQueue = useMessageQueue as Mock;
@@ -304,7 +296,6 @@ describe('AppContainer State Management', () => {
   const mockedUseSuspend = useSuspend as Mock;
   const mockedUseInputHistoryStore = useInputHistoryStore as Mock;
   const mockedUseTerminalTheme = useTerminalTheme as Mock;
-  const mockedUseShellInactivityStatus = useShellInactivityStatus as Mock;
   const mockedUseFocusState = useFocus as Mock;
 
   const DEFAULT_GEMINI_STREAM_MOCK = {
@@ -425,10 +416,6 @@ describe('AppContainer State Management', () => {
       handleSuspend: vi.fn(),
     });
     mockedUseTerminalTheme.mockReturnValue(undefined);
-    mockedUseShellInactivityStatus.mockReturnValue({
-      shouldShowFocusHint: false,
-      inactivityStatus: 'none',
-    });
     mockedUseFocusState.mockReturnValue({
       isFocused: true,
       hasReceivedFocusEvent: true,
@@ -1484,276 +1471,6 @@ describe('AppContainer State Management', () => {
       unmount();
     });
 
-    describe('Shell Focus Action Required', () => {
-      beforeEach(async () => {
-        vi.useFakeTimers();
-        // Use real implementation for these tests to verify title updates
-        const actual = await vi.importActual<
-          typeof import('./hooks/useShellInactivityStatus.js')
-        >('./hooks/useShellInactivityStatus.js');
-        mockedUseShellInactivityStatus.mockImplementation(
-          actual.useShellInactivityStatus,
-        );
-      });
-
-      afterEach(() => {
-        vi.useRealTimers();
-      });
-
-      it('should show Action Required in title after a delay when shell is awaiting focus', async () => {
-        const startTime = 1000000;
-        vi.setSystemTime(startTime);
-
-        // Arrange: Set up mock settings with showStatusInTitle enabled
-        const mockSettingsWithTitleEnabled = createMockSettings({
-          ui: {
-            showStatusInTitle: true,
-            hideWindowTitle: false,
-          },
-        });
-
-        // Mock an active shell pty but not focused
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          streamingState: 'responding',
-          thought: { subject: 'Executing shell command' },
-          pendingToolCalls: [],
-          activePtyId: 'pty-1',
-          lastOutputTime: startTime + 100, // Trigger aggressive delay
-          retryStatus: null,
-        });
-
-        vi.spyOn(mockConfig, 'isInteractive').mockReturnValue(true);
-        vi.spyOn(mockConfig, 'isInteractiveShellEnabled').mockReturnValue(true);
-
-        // Act: Render the container (embeddedShellFocused is false by default in state)
-        const { unmount } = await act(async () =>
-          renderAppContainer({
-            settings: mockSettingsWithTitleEnabled,
-          }),
-        );
-
-        // Initially it should show the working status
-        const titleWrites = mocks.mockStdout.write.mock.calls.filter((call) =>
-          call[0].includes('\x1b]0;'),
-        );
-        expect(titleWrites[titleWrites.length - 1][0]).toContain(
-          '✦  Executing shell command',
-        );
-
-        // Fast-forward time by 40 seconds
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(40000);
-        });
-
-        // Now it should show Action Required
-        const titleWritesDelayed = mocks.mockStdout.write.mock.calls.filter(
-          (call) => call[0].includes('\x1b]0;'),
-        );
-        const lastTitle = titleWritesDelayed[titleWritesDelayed.length - 1][0];
-        expect(lastTitle).toContain('✋  Action Required');
-
-        unmount();
-      });
-
-      it('should show Working… in title for redirected commands after 2 mins', async () => {
-        const startTime = 1000000;
-        vi.setSystemTime(startTime);
-
-        // Arrange: Set up mock settings with showStatusInTitle enabled
-        const mockSettingsWithTitleEnabled = createMockSettings({
-          ui: {
-            showStatusInTitle: true,
-            hideWindowTitle: false,
-          },
-        });
-
-        // Mock an active shell pty with redirection active
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          streamingState: 'responding',
-          thought: { subject: 'Executing shell command' },
-          pendingToolCalls: [
-            {
-              request: {
-                name: 'run_shell_command',
-                args: { command: 'ls > out' },
-              },
-              status: CoreToolCallStatus.Executing,
-            } as unknown as TrackedToolCall,
-          ],
-          activePtyId: 'pty-1',
-          lastOutputTime: startTime,
-          retryStatus: null,
-        });
-
-        vi.spyOn(mockConfig, 'isInteractive').mockReturnValue(true);
-        vi.spyOn(mockConfig, 'isInteractiveShellEnabled').mockReturnValue(true);
-
-        const { unmount } = await act(async () =>
-          renderAppContainer({
-            settings: mockSettingsWithTitleEnabled,
-          }),
-        );
-
-        // Fast-forward time by 65 seconds - should still NOT be Action Required
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(65000);
-        });
-
-        const titleWritesMid = mocks.mockStdout.write.mock.calls.filter(
-          (call) => call[0].includes('\x1b]0;'),
-        );
-        expect(titleWritesMid[titleWritesMid.length - 1][0]).not.toContain(
-          '✋  Action Required',
-        );
-
-        // Fast-forward to 2 minutes (120000ms)
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(60000);
-        });
-
-        const titleWritesEnd = mocks.mockStdout.write.mock.calls.filter(
-          (call) => call[0].includes('\x1b]0;'),
-        );
-        expect(titleWritesEnd[titleWritesEnd.length - 1][0]).toContain(
-          '⏲  Working…',
-        );
-
-        unmount();
-      });
-
-      it('should show Working… in title for silent non-redirected commands after 1 min', async () => {
-        const startTime = 1000000;
-        vi.setSystemTime(startTime);
-
-        // Arrange: Set up mock settings with showStatusInTitle enabled
-        const mockSettingsWithTitleEnabled = createMockSettings({
-          ui: {
-            showStatusInTitle: true,
-            hideWindowTitle: false,
-          },
-        });
-
-        // Mock an active shell pty with NO output since operation started (silent)
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          streamingState: 'responding',
-          thought: { subject: 'Executing shell command' },
-          pendingToolCalls: [],
-          activePtyId: 'pty-1',
-          lastOutputTime: startTime, // lastOutputTime <= operationStartTime
-          retryStatus: null,
-        });
-
-        vi.spyOn(mockConfig, 'isInteractive').mockReturnValue(true);
-        vi.spyOn(mockConfig, 'isInteractiveShellEnabled').mockReturnValue(true);
-
-        const { unmount } = await act(async () =>
-          renderAppContainer({
-            settings: mockSettingsWithTitleEnabled,
-          }),
-        );
-
-        // Fast-forward time by 65 seconds
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(65000);
-        });
-
-        const titleWrites = mocks.mockStdout.write.mock.calls.filter((call) =>
-          call[0].includes('\x1b]0;'),
-        );
-        const lastTitle = titleWrites[titleWrites.length - 1][0];
-        // Should show Working… (⏲) instead of Action Required (✋)
-        expect(lastTitle).toContain('⏲  Working…');
-
-        unmount();
-      });
-
-      it('should NOT show Action Required in title if shell is streaming output', async () => {
-        const startTime = 1000000;
-        vi.setSystemTime(startTime);
-
-        // Arrange: Set up mock settings with showStatusInTitle enabled
-        const mockSettingsWithTitleEnabled = createMockSettings({
-          ui: {
-            showStatusInTitle: true,
-            hideWindowTitle: false,
-          },
-        });
-
-        // Mock an active shell pty but not focused
-        let lastOutputTime = startTime + 1000;
-        mockedUseGeminiStream.mockImplementation(() => ({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          streamingState: 'responding',
-          thought: { subject: 'Executing shell command' },
-          activePtyId: 'pty-1',
-          lastOutputTime,
-        }));
-
-        vi.spyOn(mockConfig, 'isInteractive').mockReturnValue(true);
-        vi.spyOn(mockConfig, 'isInteractiveShellEnabled').mockReturnValue(true);
-
-        // Act: Render the container
-        const { unmount, rerender } = await act(async () =>
-          renderAppContainer({
-            settings: mockSettingsWithTitleEnabled,
-          }),
-        );
-
-        // Fast-forward time by 20 seconds
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(20000);
-        });
-
-        // Update lastOutputTime to simulate new output
-        lastOutputTime = startTime + 21000;
-        mockedUseGeminiStream.mockImplementation(() => ({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          streamingState: 'responding',
-          thought: { subject: 'Executing shell command' },
-          activePtyId: 'pty-1',
-          lastOutputTime,
-        }));
-
-        // Rerender to propagate the new lastOutputTime
-        await act(async () => {
-          rerender(getAppContainer({ settings: mockSettingsWithTitleEnabled }));
-        });
-
-        // Fast-forward time by another 20 seconds
-        // Total time elapsed: 40s.
-        // Time since last output: 20s.
-        // It should NOT show Action Required yet.
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(20000);
-        });
-
-        const titleWritesAfterOutput = mocks.mockStdout.write.mock.calls.filter(
-          (call) => call[0].includes('\x1b]0;'),
-        );
-        const lastTitle =
-          titleWritesAfterOutput[titleWritesAfterOutput.length - 1][0];
-        expect(lastTitle).not.toContain('✋  Action Required');
-        expect(lastTitle).toContain('✦  Executing shell command');
-
-        // Fast-forward another 40 seconds (Total 60s since last output)
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(40000);
-        });
-
-        // Now it SHOULD show Action Required
-        const titleWrites = mocks.mockStdout.write.mock.calls.filter((call) =>
-          call[0].includes('\x1b]0;'),
-        );
-        const lastTitleFinal = titleWrites[titleWrites.length - 1][0];
-        expect(lastTitleFinal).toContain('✋  Action Required');
-
-        unmount();
-      });
-    });
-
     it('should pad title to exactly 80 characters', async () => {
       // Arrange: Set up mock settings with showStatusInTitle enabled
       const mockSettingsWithTitleEnabled = createMockSettings({
@@ -2110,154 +1827,6 @@ describe('AppContainer State Management', () => {
         pressKey('\x1A'); // Ctrl+Z
 
         expect(handleSuspend).toHaveBeenCalledTimes(1);
-        unmount();
-      });
-    });
-
-    describe('Focus Handling (Tab / Shift+Tab)', () => {
-      beforeEach(() => {
-        // Mock activePtyId to enable focus
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          activePtyId: 1,
-        });
-      });
-
-      it('should focus shell input on Tab', async () => {
-        await setupKeypressTest();
-
-        pressKey('\t');
-
-        expect(capturedUIState.embeddedShellFocused).toBe(true);
-        unmount();
-      });
-
-      it('should unfocus shell input on Shift+Tab', async () => {
-        await setupKeypressTest();
-
-        // Focus first
-        pressKey('\t');
-        expect(capturedUIState.embeddedShellFocused).toBe(true);
-
-        // Unfocus via Shift+Tab
-        pressKey('\x1b[Z');
-        expect(capturedUIState.embeddedShellFocused).toBe(false);
-        unmount();
-      });
-
-      it('should auto-unfocus when activePtyId becomes null', async () => {
-        // Start with active pty and focused
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          activePtyId: 1,
-        });
-
-        const renderResult = await act(async () => render(getAppContainer()));
-        await act(async () => {
-          vi.advanceTimersByTime(0);
-        });
-
-        // Focus it
-        act(() => {
-          renderResult.stdin.write('\t');
-        });
-        expect(capturedUIState.embeddedShellFocused).toBe(true);
-
-        // Now mock activePtyId becoming null
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          activePtyId: null,
-        });
-
-        // Rerender to trigger useEffect
-        await act(async () => {
-          renderResult.rerender(getAppContainer());
-        });
-
-        expect(capturedUIState.embeddedShellFocused).toBe(false);
-        renderResult.unmount();
-      });
-
-      it('should focus background shell on Tab when already visible (not toggle it off)', async () => {
-        const mockToggleBackgroundTask = vi.fn();
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          activePtyId: null,
-          isBackgroundTaskVisible: true,
-          backgroundTasks: new Map([[123, { pid: 123, status: 'running' }]]),
-          toggleBackgroundTasks: mockToggleBackgroundTask,
-        });
-
-        await setupKeypressTest();
-
-        // Initially not focused
-        expect(capturedUIState.embeddedShellFocused).toBe(false);
-
-        // Press Tab
-        pressKey('\t');
-
-        // Should be focused
-        expect(capturedUIState.embeddedShellFocused).toBe(true);
-        // Should NOT have toggled (closed) the shell
-        expect(mockToggleBackgroundTask).not.toHaveBeenCalled();
-
-        unmount();
-      });
-    });
-
-    describe('Background Shell Toggling (CTRL+B)', () => {
-      it('should toggle background shell on Ctrl+B even if visible but not focused', async () => {
-        const mockToggleBackgroundTask = vi.fn();
-        mockedUseGeminiStream.mockReturnValue({
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          activePtyId: null,
-          isBackgroundTaskVisible: true,
-          backgroundTasks: new Map([[123, { pid: 123, status: 'running' }]]),
-          toggleBackgroundTasks: mockToggleBackgroundTask,
-        });
-
-        await setupKeypressTest();
-
-        // Initially not focused, but visible
-        expect(capturedUIState.embeddedShellFocused).toBe(false);
-
-        // Press Ctrl+B
-        pressKey('\x02');
-
-        // Should have toggled (closed) the shell
-        expect(mockToggleBackgroundTask).toHaveBeenCalled();
-        // Should be unfocused
-        expect(capturedUIState.embeddedShellFocused).toBe(false);
-
-        unmount();
-      });
-
-      it('should show and focus background shell on Ctrl+B if hidden', async () => {
-        const mockToggleBackgroundTask = vi.fn();
-        const geminiStreamMock = {
-          ...DEFAULT_GEMINI_STREAM_MOCK,
-          activePtyId: null,
-          isBackgroundTaskVisible: false,
-          backgroundTasks: new Map([[123, { pid: 123, status: 'running' }]]),
-          toggleBackgroundTasks: mockToggleBackgroundTask,
-        };
-        mockedUseGeminiStream.mockReturnValue(geminiStreamMock);
-
-        await setupKeypressTest();
-
-        // Update the mock state when toggled to simulate real behavior
-        mockToggleBackgroundTask.mockImplementation(() => {
-          geminiStreamMock.isBackgroundTaskVisible = true;
-        });
-
-        // Press Ctrl+B
-        pressKey('\x02');
-
-        // Should have toggled (shown) the shell
-        expect(mockToggleBackgroundTask).toHaveBeenCalled();
-        // Should be focused
-        expect(capturedUIState.embeddedShellFocused).toBe(true);
-
         unmount();
       });
     });
@@ -2842,10 +2411,12 @@ describe('AppContainer State Management', () => {
   describe('onCancelSubmit Behavior', () => {
     let mockSetText: Mock;
 
-    // Helper to extract arguments from the useGeminiStream hook call
+    // Helper to extract arguments from the useAgentStream hook call
     // This isolates the positional argument dependency to a single location
     const extractUseGeminiStreamArgs = (args: unknown[]) => ({
-      onCancelSubmit: args[13] as (shouldRestorePrompt?: boolean) => void,
+      onCancelSubmit: (
+        args[0] as { onCancelSubmit: (shouldRestorePrompt?: boolean) => void }
+      ).onCancelSubmit,
     });
 
     beforeEach(() => {

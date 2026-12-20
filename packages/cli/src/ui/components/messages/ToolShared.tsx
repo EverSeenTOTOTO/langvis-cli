@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Box, Text } from 'ink';
 import { ToolCallStatus, mapCoreStatusToDisplayStatus } from '../../types.js';
 import { CliSpinner } from '../CliSpinner.js';
@@ -12,19 +12,13 @@ import {
   SHELL_COMMAND_NAME,
   SHELL_NAME,
   TOOL_STATUS,
-  SHELL_FOCUS_HINT_DELAY_MS,
 } from '../../constants.js';
 import { theme } from '../../semantic-colors.js';
+import type { CoreToolCallStatus } from '@google/gemini-cli-core';
 import {
-  type Config,
   SHELL_TOOL_NAME,
   isCompletedAskUserTool,
-  type ToolResultDisplay,
-  CoreToolCallStatus,
 } from '@google/gemini-cli-core';
-import { useInactivityTimer } from '../../hooks/useInactivityTimer.js';
-import { formatCommand } from '../../key/keybindingUtils.js';
-import { Command } from '../../key/keyBindings.js';
 
 export const STATUS_INDICATOR_WIDTH = 3;
 
@@ -40,99 +34,6 @@ export function isShellTool(name: string): boolean {
     normalized === 'shell'
   );
 }
-
-/**
- * Returns true if the shell tool call is currently focusable.
- */
-export function isThisShellFocusable(
-  name: string,
-  status: CoreToolCallStatus,
-  config?: Config,
-): boolean {
-  return !!(
-    isShellTool(name) &&
-    status === CoreToolCallStatus.Executing &&
-    config?.getEnableInteractiveShell()
-  );
-}
-
-/**
- * Returns true if this specific shell tool call is currently focused.
- */
-export function isThisShellFocused(
-  name: string,
-  status: CoreToolCallStatus,
-  ptyId?: number,
-  activeShellPtyId?: number | null,
-  embeddedShellFocused?: boolean,
-): boolean {
-  return !!(
-    isShellTool(name) &&
-    status === CoreToolCallStatus.Executing &&
-    ptyId === activeShellPtyId &&
-    embeddedShellFocused
-  );
-}
-
-/**
- * Hook to manage focus hint state.
- */
-export function useFocusHint(
-  isThisShellFocusable: boolean,
-  isThisShellFocused: boolean,
-  resultDisplay: ToolResultDisplay | undefined,
-) {
-  const [userHasFocused, setUserHasFocused] = useState(false);
-
-  // Derive a stable reset key for the inactivity timer. For strings and arrays
-  // (shell output), we use the length to capture updates without referential
-  // identity issues or expensive deep comparisons.
-  const resetKey =
-    typeof resultDisplay === 'string'
-      ? resultDisplay.length
-      : Array.isArray(resultDisplay)
-        ? resultDisplay.length
-        : !!resultDisplay;
-
-  const showFocusHint = useInactivityTimer(
-    isThisShellFocusable,
-    resetKey,
-    SHELL_FOCUS_HINT_DELAY_MS,
-  );
-
-  useEffect(() => {
-    if (isThisShellFocused) {
-      setUserHasFocused(true);
-    }
-  }, [isThisShellFocused]);
-
-  const shouldShowFocusHint =
-    isThisShellFocusable && (showFocusHint || userHasFocused);
-
-  return { shouldShowFocusHint };
-}
-
-/**
- * Component to render the focus hint.
- */
-export const FocusHint: React.FC<{
-  shouldShowFocusHint: boolean;
-  isThisShellFocused: boolean;
-}> = ({ shouldShowFocusHint, isThisShellFocused }) => {
-  if (!shouldShowFocusHint) {
-    return null;
-  }
-
-  return (
-    <Box marginLeft={1} flexShrink={0}>
-      <Text color={isThisShellFocused ? theme.ui.focus : theme.ui.active}>
-        {isThisShellFocused
-          ? `(${formatCommand(Command.UNFOCUS_SHELL_INPUT)} to unfocus)`
-          : `(${formatCommand(Command.FOCUS_SHELL_INPUT)} to focus)`}
-      </Text>
-    </Box>
-  );
-};
 
 export type TextEmphasis = 'high' | 'medium' | 'low';
 

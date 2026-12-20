@@ -12,7 +12,6 @@ import type {
   DiffStat,
 } from '../tools/tools.js';
 import type { ToolCall } from '../scheduler/types.js';
-import type { SandboxPermissions } from '../services/sandboxManager.js';
 import type { SubagentActivityItem } from '../agents/types.js';
 
 export enum MessageBusType {
@@ -87,7 +86,6 @@ export type SerializableConfirmationDetails =
       title: string;
       command: string;
       rootCommand: string;
-      additionalPermissions: SandboxPermissions;
       systemMessage?: string;
     }
   | {

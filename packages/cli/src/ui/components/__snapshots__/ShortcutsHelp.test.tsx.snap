@@ -3,10 +3,8 @@
 exports[`ShortcutsHelp > renders correctly in 'narrow' mode on 'linux' 1`] = `
 "────────────────────────────────────────
  Shortcuts See /help for more
- ! shell mode
  @ select file or folder
  Double Esc clear & rewind
- Tab focus UI
  Ctrl+Y YOLO mode
  Shift+Tab cycle mode
  Ctrl+V paste images
@@ -19,10 +17,8 @@ exports[`ShortcutsHelp > renders correctly in 'narrow' mode on 'linux' 1`] = `
 exports[`ShortcutsHelp > renders correctly in 'narrow' mode on 'mac' 1`] = `
 "────────────────────────────────────────
  Shortcuts See /help for more
- ! shell mode
  @ select file or folder
  Double Esc clear & rewind
- Tab focus UI
  Ctrl+Y YOLO mode
  Shift+Tab cycle mode
  Ctrl+V paste images
@@ -35,19 +31,17 @@ exports[`ShortcutsHelp > renders correctly in 'narrow' mode on 'mac' 1`] = `
 exports[`ShortcutsHelp > renders correctly in 'wide' mode on 'linux' 1`] = `
 "────────────────────────────────────────────────────────────────────────────────────────────────────
  Shortcuts See /help for more
- ! shell mode                    Shift+Tab cycle mode            Ctrl+V paste images
- @ select file or folder         Ctrl+Y YOLO mode                Alt+M raw markdown mode
- Double Esc clear & rewind       Ctrl+R reverse-search history   Ctrl+G open external editor
- Tab focus UI
+ @ select file or folder         Shift+Tab cycle mode            Ctrl+R reverse-search history
+ Double Esc clear & rewind       Ctrl+V paste images             Ctrl+G open external editor
+ Ctrl+Y YOLO mode                Alt+M raw markdown mode
 "
 `;
 
 exports[`ShortcutsHelp > renders correctly in 'wide' mode on 'mac' 1`] = `
 "────────────────────────────────────────────────────────────────────────────────────────────────────
  Shortcuts See /help for more
- ! shell mode                    Shift+Tab cycle mode            Ctrl+V paste images
- @ select file or folder         Ctrl+Y YOLO mode                Option+M raw markdown mode
- Double Esc clear & rewind       Ctrl+R reverse-search history   Ctrl+G open external editor
- Tab focus UI
+ @ select file or folder         Shift+Tab cycle mode            Ctrl+R reverse-search history
+ Double Esc clear & rewind       Ctrl+V paste images             Ctrl+G open external editor
+ Ctrl+Y YOLO mode                Option+M raw markdown mode
 "
 `;

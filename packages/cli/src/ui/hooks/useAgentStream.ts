@@ -44,11 +44,9 @@ import { isSubagentProgress } from '@google/gemini-cli-core';
 import { StreamingState, MessageType } from '../types.js';
 import { findLastSafeSplitPoint } from '../utils/markdownUtilities.js';
 import { getToolGroupBorderAppearance } from '../utils/borderStyles.js';
-import { type BackgroundTask } from './useExecutionLifecycle.js';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 import { useSessionStats } from '../contexts/SessionContext.js';
 import { useStateAndRef } from './useStateAndRef.js';
-import { type MinimalTrackedToolCall } from './useTurnActivityMonitor.js';
 import { useKeypress } from './useKeypress.js';
 
 /** 桥接的 custom 负载是 unknown 到这里才认：数字才算数字。 */
@@ -63,7 +61,6 @@ export interface UseAgentStreamOptions {
     shouldRestorePrompt?: boolean,
     clearBuffer?: boolean,
   ) => void;
-  isShellFocused?: boolean;
   logger?: Logger | null;
   handleSlashCommand?: (
     query: string,
@@ -91,7 +88,6 @@ export const useAgentStream = ({
   config,
   addItem,
   onCancelSubmit,
-  isShellFocused,
   logger,
   handleSlashCommand,
   clearItems,
@@ -105,7 +101,6 @@ export const useAgentStream = ({
     StreamingState.Idle,
   );
   const [thought, setThought] = useState<ThoughtSummary | null>(null);
-  const [lastOutputTime, setLastOutputTime] = useState<number>(Date.now());
   const [conversationUsage, setConversationUsage] = useState<{
     used: number;
     total: number;
@@ -135,34 +130,6 @@ export const useAgentStream = ({
     useStateAndRef<boolean>(false);
 
   const { startNewPrompt } = useSessionStats();
-
-  // TODO: Implement dynamic shell-related state derivation from trackedTools or dedicated refs.
-  // This includes activePtyId, backgroundTasks, and related visibility states to restore
-  // parity with legacy terminal focus detection and background task tracking.
-  // Note: Avoid checking ITERM_SESSION_ID for terminal detection and ensure context is sanitized.
-  const activePtyId = undefined;
-  const backgroundTaskCount = 0;
-  const isBackgroundTaskVisible = false;
-  const toggleBackgroundTasks = useCallback(() => {}, []);
-  const backgroundCurrentExecution = undefined;
-  const backgroundTasks = useMemo(() => new Map<number, BackgroundTask>(), []);
-  const dismissBackgroundTask = useCallback(async (_pid: number) => {}, []);
-
-  // Use the trackedTools to mock pendingToolCalls for inactivity monitors
-  const pendingToolCalls = useMemo(
-    (): MinimalTrackedToolCall[] =>
-      trackedTools.map((t) => ({
-        request: {
-          name: t.originalRequestName || t.name,
-          args: { command: t.description },
-          callId: t.callId,
-          isClientInitiated: t.isClientInitiated ?? false,
-          prompt_id: '',
-        },
-        status: t.status,
-      })),
-    [trackedTools],
-  );
 
   const flushPendingText = useCallback(() => {
     if (pendingHistoryItemRef.current) {
@@ -277,7 +244,6 @@ export const useAgentStream = ({
 
   const handleEvent = useCallback(
     (event: AgentEvent) => {
-      setLastOutputTime(Date.now());
       switch (event.type) {
         case 'agent_start':
           setStreamingState(StreamingState.Responding);
@@ -628,7 +594,6 @@ export const useAgentStream = ({
       setTrackedTools,
       setStreamingState,
       setThought,
-      setLastOutputTime,
       resetInFlight,
       clearItems,
       refreshStatic,
@@ -642,7 +607,7 @@ export const useAgentStream = ({
 
   useKeypress(
     (key) => {
-      if (key.name === 'escape' && !isShellFocused) {
+      if (key.name === 'escape') {
         void cancelOngoingRequest(false);
         return true;
       }
@@ -700,7 +665,6 @@ export const useAgentStream = ({
       }
 
       const timestamp = Date.now();
-      setLastOutputTime(timestamp);
       userMessageTimestampRef.current = timestamp;
 
       geminiMessageBufferRef.current = '';
@@ -793,13 +757,10 @@ export const useAgentStream = ({
         newPushed.add(tc.callId);
       }
 
-      const appearance = getToolGroupBorderAppearance(
-        { type: 'tool_group', tools: trackedTools },
-        activePtyId,
-        !!isShellFocused,
-        [],
-        backgroundTasks,
-      );
+      const appearance = getToolGroupBorderAppearance({
+        type: 'tool_group',
+        tools: trackedTools,
+      });
 
       const hasBoxInBatch = toolsToPush.some(
         (tc) => tc.display?.format !== 'notice',
@@ -839,9 +800,6 @@ export const useAgentStream = ({
     setIsFirstToolInGroup,
     setHasEmittedBoxInTurn,
     addItem,
-    activePtyId,
-    isShellFocused,
-    backgroundTasks,
   ]);
 
   const pendingToolGroupItems = useMemo((): HistoryItemWithoutId[] => {
@@ -853,10 +811,7 @@ export const useAgentStream = ({
 
     const appearance = getToolGroupBorderAppearance(
       { type: 'tool_group', tools: trackedTools },
-      activePtyId,
-      !!isShellFocused,
       [],
-      backgroundTasks,
     );
 
     if (remainingTools.length > 0) {
@@ -918,9 +873,6 @@ export const useAgentStream = ({
     pushedToolCallIds,
     pushedToolCallIdsRef,
     hasEmittedBoxInTurnRef,
-    activePtyId,
-    isShellFocused,
-    backgroundTasks,
   ]);
 
   const pendingHistoryItems = useMemo(
@@ -992,16 +944,7 @@ export const useAgentStream = ({
     pendingHistoryItems,
     thought,
     cancelOngoingRequest,
-    pendingToolCalls,
     handleApprovalModeChange,
-    activePtyId,
-    lastOutputTime,
-    backgroundTaskCount,
-    isBackgroundTaskVisible,
-    toggleBackgroundTasks,
-    backgroundCurrentExecution,
-    backgroundTasks,
     retryStatus,
-    dismissBackgroundTask,
   };
 };

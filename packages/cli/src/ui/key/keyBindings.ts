@@ -90,23 +90,12 @@ export enum Command {
   CYCLE_APPROVAL_MODE = 'app.cycleApprovalMode',
   SHOW_MORE_LINES = 'app.showMoreLines',
   EXPAND_PASTE = 'app.expandPaste',
-  FOCUS_SHELL_INPUT = 'app.focusShellInput',
-  UNFOCUS_SHELL_INPUT = 'app.unfocusShellInput',
   CLEAR_SCREEN = 'app.clearScreen',
   RESTART_APP = 'app.restart',
   SUSPEND_APP = 'app.suspend',
-  SHOW_SHELL_INPUT_UNFOCUS_WARNING = 'app.showShellUnfocusWarning',
   VOICE_MODE_PTT = 'app.voiceModePTT',
 
   // Background Shell Controls
-  BACKGROUND_SHELL_ESCAPE = 'background.escape',
-  BACKGROUND_SHELL_SELECT = 'background.select',
-  TOGGLE_BACKGROUND_SHELL = 'background.toggle',
-  TOGGLE_BACKGROUND_SHELL_LIST = 'background.toggleList',
-  KILL_BACKGROUND_SHELL = 'background.kill',
-  UNFOCUS_BACKGROUND_SHELL = 'background.unfocus',
-  UNFOCUS_BACKGROUND_SHELL_LIST = 'background.unfocusList',
-  SHOW_BACKGROUND_SHELL_UNFOCUS_WARNING = 'background.unfocusWarning',
 
   // Extension Controls
   UPDATE_EXTENSION = 'extension.update',
@@ -393,23 +382,12 @@ export const defaultKeyBindingConfig: KeyBindingConfig = new Map([
   [Command.CYCLE_APPROVAL_MODE, [new KeyBinding('shift+tab')]],
   [Command.SHOW_MORE_LINES, [new KeyBinding('ctrl+o')]],
   [Command.EXPAND_PASTE, [new KeyBinding('ctrl+o')]],
-  [Command.FOCUS_SHELL_INPUT, [new KeyBinding('tab')]],
-  [Command.UNFOCUS_SHELL_INPUT, [new KeyBinding('shift+tab')]],
   [Command.CLEAR_SCREEN, [new KeyBinding('ctrl+l')]],
   [Command.RESTART_APP, [new KeyBinding('r'), new KeyBinding('shift+r')]],
   [Command.SUSPEND_APP, [new KeyBinding('ctrl+z')]],
-  [Command.SHOW_SHELL_INPUT_UNFOCUS_WARNING, [new KeyBinding('tab')]],
   [Command.VOICE_MODE_PTT, [new KeyBinding('space')]],
 
   // Background Shell Controls
-  [Command.BACKGROUND_SHELL_ESCAPE, [new KeyBinding('escape')]],
-  [Command.BACKGROUND_SHELL_SELECT, [new KeyBinding('enter')]],
-  [Command.TOGGLE_BACKGROUND_SHELL, [new KeyBinding('ctrl+b')]],
-  [Command.TOGGLE_BACKGROUND_SHELL_LIST, [new KeyBinding('ctrl+l')]],
-  [Command.KILL_BACKGROUND_SHELL, [new KeyBinding('ctrl+k')]],
-  [Command.UNFOCUS_BACKGROUND_SHELL, [new KeyBinding('shift+tab')]],
-  [Command.UNFOCUS_BACKGROUND_SHELL_LIST, [new KeyBinding('tab')]],
-  [Command.SHOW_BACKGROUND_SHELL_UNFOCUS_WARNING, [new KeyBinding('tab')]],
 
   // Extension Controls
   [Command.UPDATE_EXTENSION, [new KeyBinding('i')]],
@@ -525,26 +503,15 @@ export const commandCategories: readonly CommandCategory[] = [
       Command.CYCLE_APPROVAL_MODE,
       Command.SHOW_MORE_LINES,
       Command.EXPAND_PASTE,
-      Command.FOCUS_SHELL_INPUT,
-      Command.UNFOCUS_SHELL_INPUT,
       Command.CLEAR_SCREEN,
       Command.RESTART_APP,
       Command.SUSPEND_APP,
-      Command.SHOW_SHELL_INPUT_UNFOCUS_WARNING,
       Command.VOICE_MODE_PTT,
     ],
   },
   {
     title: 'Background Shell Controls',
     commands: [
-      Command.BACKGROUND_SHELL_ESCAPE,
-      Command.BACKGROUND_SHELL_SELECT,
-      Command.TOGGLE_BACKGROUND_SHELL,
-      Command.TOGGLE_BACKGROUND_SHELL_LIST,
-      Command.KILL_BACKGROUND_SHELL,
-      Command.UNFOCUS_BACKGROUND_SHELL,
-      Command.UNFOCUS_BACKGROUND_SHELL_LIST,
-      Command.SHOW_BACKGROUND_SHELL_UNFOCUS_WARNING,
       Command.DUMP_FRAME,
       Command.START_RECORDING,
       Command.STOP_RECORDING,
@@ -642,31 +609,12 @@ export const commandDescriptions: Readonly<Record<Command, string>> = {
     'Cycle through approval modes: default (prompt), auto_edit (auto-approve edits), and plan (read-only). Plan mode is skipped when the agent is busy.',
   [Command.SHOW_MORE_LINES]:
     'Expand and collapse blocks of content when not in alternate buffer mode.',
-  [Command.EXPAND_PASTE]:
-    'Expand or collapse a paste placeholder when cursor is over placeholder.',
-  [Command.FOCUS_SHELL_INPUT]: 'Move focus from Gemini to the active shell.',
-  [Command.UNFOCUS_SHELL_INPUT]: 'Move focus from the shell back to Gemini.',
   [Command.CLEAR_SCREEN]: 'Clear the terminal screen and redraw the UI.',
   [Command.RESTART_APP]: 'Restart the application.',
   [Command.SUSPEND_APP]: 'Suspend the CLI and move it to the background.',
-  [Command.SHOW_SHELL_INPUT_UNFOCUS_WARNING]:
-    'Show warning when trying to move focus away from shell input.',
   [Command.VOICE_MODE_PTT]: 'Hold to speak in Voice Mode.',
-
-  // Background Shell Controls
-  [Command.BACKGROUND_SHELL_ESCAPE]: 'Dismiss background shell list.',
-  [Command.BACKGROUND_SHELL_SELECT]:
-    'Confirm selection in background shell list.',
-  [Command.TOGGLE_BACKGROUND_SHELL]:
-    'Toggle current background shell visibility.',
-  [Command.TOGGLE_BACKGROUND_SHELL_LIST]: 'Toggle background shell list.',
-  [Command.KILL_BACKGROUND_SHELL]: 'Kill the active background shell.',
-  [Command.UNFOCUS_BACKGROUND_SHELL]:
-    'Move focus from background shell to Gemini.',
-  [Command.UNFOCUS_BACKGROUND_SHELL_LIST]:
-    'Move focus from background shell list to Gemini.',
-  [Command.SHOW_BACKGROUND_SHELL_UNFOCUS_WARNING]:
-    'Show warning when trying to move focus away from background shell.',
+  [Command.EXPAND_PASTE]:
+    'Expand or collapse a paste placeholder when cursor is over placeholder.',
 
   // Extension Controls
   [Command.UPDATE_EXTENSION]: 'Update the current extension if available.',

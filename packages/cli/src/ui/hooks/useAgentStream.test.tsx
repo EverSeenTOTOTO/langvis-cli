@@ -46,7 +46,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
 
@@ -59,7 +58,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
 
@@ -82,7 +80,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
 
@@ -119,7 +116,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
 
@@ -163,7 +159,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
 
@@ -193,7 +188,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
 
@@ -210,7 +204,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
     const eventHandler = vi.mocked(mockLegacyAgentProtocol.subscribe).mock
@@ -236,7 +229,6 @@ describe('useAgentStream', () => {
         agent: mockLegacyAgentProtocol as unknown as LegacyAgentProtocol,
         addItem: mockAddItem,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
     const eventHandler = vi.mocked(mockLegacyAgentProtocol.subscribe).mock
@@ -279,7 +271,6 @@ describe('useAgentStream', () => {
         clearItems: mockClearItems,
         refreshStatic: mockRefreshStatic,
         onCancelSubmit: mockOnCancelSubmit,
-        isShellFocused: false,
       }),
     );
     const eventHandler = vi.mocked(mockLegacyAgentProtocol.subscribe).mock

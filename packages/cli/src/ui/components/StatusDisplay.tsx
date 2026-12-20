@@ -33,7 +33,6 @@ export const StatusDisplay: React.FC<StatusDisplayProps> = ({
         geminiMdFileCount={uiState.geminiMdFileCount}
         contextFileNames={uiState.contextFileNames}
         skillCount={config.getSkillManager().getDisplayableSkills().length}
-        backgroundProcessCount={uiState.backgroundTaskCount}
       />
     );
   }

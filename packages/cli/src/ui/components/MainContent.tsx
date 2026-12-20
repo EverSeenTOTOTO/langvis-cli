@@ -19,8 +19,6 @@ import {
 import { ScrollableList } from './shared/ScrollableList.js';
 import { useMemo, memo, useCallback, useEffect, useRef } from 'react';
 import { MAX_GEMINI_MESSAGE_LINES } from '../constants.js';
-import { useConfirmingTool } from '../hooks/useConfirmingTool.js';
-import { ToolConfirmationQueue } from './ToolConfirmationQueue.js';
 import { appEvents, AppEvent } from '../../utils/events.js';
 
 const MemoizedHistoryItemDisplay = memo(HistoryItemDisplay);
@@ -38,17 +36,7 @@ export const MainContent = () => {
   const useTerminalBuffer = config.getUseTerminalBuffer();
   const isAlternateBuffer = config.getUseAlternateBuffer();
 
-  const confirmingTool = useConfirmingTool();
-  const showConfirmationQueue = confirmingTool !== null;
-  const confirmingToolCallId = confirmingTool?.tool.callId;
-
   const scrollableListRef = useRef<VirtualizedListRef<unknown>>(null);
-
-  useEffect(() => {
-    if (showConfirmationQueue) {
-      scrollableListRef.current?.scrollToEnd();
-    }
-  }, [showConfirmationQueue, confirmingToolCallId]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -183,12 +171,6 @@ export const MainContent = () => {
             />
           );
         })}
-        {showConfirmationQueue && confirmingTool && (
-          <ToolConfirmationQueue
-            key="confirmation-queue"
-            confirmingTool={confirmingTool}
-          />
-        )}
       </Box>
     ),
     [
@@ -196,8 +178,6 @@ export const MainContent = () => {
       uiState.constrainHeight,
       availableTerminalHeight,
       mainAreaWidth,
-      showConfirmationQueue,
-      confirmingTool,
       uiState.history,
     ],
   );
@@ -258,9 +238,7 @@ export const MainContent = () => {
       return (
         <ScrollableList
           ref={scrollableListRef}
-          hasFocus={
-            !uiState.isEditorDialogOpen && !uiState.embeddedShellFocused
-          }
+          hasFocus={!uiState.isEditorDialogOpen}
           width={uiState.terminalWidth}
           data={virtualizedData}
           renderItem={renderItem}
@@ -285,7 +263,6 @@ export const MainContent = () => {
   }, [
     isAlternateBufferOrTerminalBuffer,
     uiState.isEditorDialogOpen,
-    uiState.embeddedShellFocused,
     uiState.terminalWidth,
     virtualizedData,
     renderItem,

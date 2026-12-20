@@ -18,7 +18,6 @@ import {
   type AuthType,
   type AgentOverride,
   type CustomTheme,
-  type SandboxConfig,
   type VertexAiRoutingConfig,
 } from '@google/gemini-cli-core';
 import type { SessionRetentionSettings } from './settings.js';
@@ -1256,98 +1255,6 @@ const SETTINGS_SCHEMA = {
     description: 'Settings for built-in and custom tools.',
     showInDialog: false,
     properties: {
-      sandbox: {
-        type: 'string',
-        label: 'Sandbox',
-        category: 'Tools',
-        requiresRestart: true,
-        default: undefined as boolean | string | SandboxConfig | undefined,
-        ref: 'BooleanOrStringOrObject',
-        description: oneLine`
-          Legacy full-process sandbox execution environment.
-          Set to a boolean to enable or disable the sandbox, provide a string path to a sandbox profile,
-          or specify an explicit sandbox command (e.g., "docker", "podman", "lxc", "windows-native").
-        `,
-        showInDialog: false,
-      },
-      shell: {
-        type: 'object',
-        label: 'Shell',
-        category: 'Tools',
-        requiresRestart: false,
-        default: {},
-        description: 'Settings for shell execution.',
-        showInDialog: false,
-        properties: {
-          enableInteractiveShell: {
-            type: 'boolean',
-            label: 'Enable Interactive Shell',
-            category: 'Tools',
-            requiresRestart: true,
-            default: true,
-            description: oneLine`
-              Use node-pty for an interactive shell experience.
-              Fallback to child_process still applies.
-            `,
-            showInDialog: true,
-          },
-          backgroundCompletionBehavior: {
-            type: 'enum',
-            label: 'Background Completion Behavior',
-            category: 'Tools',
-            requiresRestart: false,
-            default: 'silent',
-            description:
-              "Controls what happens when a background shell command finishes. 'silent' (default): quietly exits in background. 'inject': automatically returns output to agent. 'notify': shows brief message in chat.",
-            showInDialog: false,
-            options: [
-              { label: 'Silent', value: 'silent' },
-              { label: 'Inject', value: 'inject' },
-              { label: 'Notify', value: 'notify' },
-            ],
-          },
-          pager: {
-            type: 'string',
-            label: 'Pager',
-            category: 'Tools',
-            requiresRestart: false,
-            default: 'cat' as string | undefined,
-            description:
-              'The pager command to use for shell output. Defaults to `cat`.',
-            showInDialog: false,
-          },
-          showColor: {
-            type: 'boolean',
-            label: 'Show Color',
-            category: 'Tools',
-            requiresRestart: false,
-            default: true,
-            description: 'Show color in shell output.',
-            showInDialog: true,
-          },
-          inactivityTimeout: {
-            type: 'number',
-            label: 'Inactivity Timeout',
-            category: 'Tools',
-            requiresRestart: false,
-            default: 300,
-            description:
-              'The maximum time in seconds allowed without output from the shell command. Defaults to 5 minutes.',
-            showInDialog: false,
-          },
-          enableShellOutputEfficiency: {
-            type: 'boolean',
-            label: 'Enable Shell Output Efficiency',
-            category: 'Tools',
-            requiresRestart: false,
-            default: true,
-            description:
-              'Enable shell output efficiency optimizations for better performance.',
-            showInDialog: false,
-          },
-        },
-      },
-
       core: {
         type: 'array',
         label: 'Core Tools',
@@ -2222,45 +2129,6 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
   StringOrStringArray: {
     description: 'Accepts either a single string or an array of strings.',
     anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
-  },
-  BooleanOrStringOrObject: {
-    description:
-      'Accepts either a boolean flag, a string command name, or a configuration object.',
-    anyOf: [
-      { type: 'boolean' },
-      { type: 'string' },
-      {
-        type: 'object',
-        description: 'Sandbox configuration object.',
-        additionalProperties: false,
-        properties: {
-          enabled: {
-            type: 'boolean',
-            description: 'Enables or disables the sandbox.',
-          },
-          command: {
-            type: 'string',
-            description:
-              'The sandbox command to use (docker, podman, sandbox-exec, runsc, lxc).',
-            enum: ['docker', 'podman', 'sandbox-exec', 'runsc', 'lxc'],
-          },
-          image: {
-            type: 'string',
-            description: 'The sandbox image to use.',
-          },
-          allowedPaths: {
-            type: 'array',
-            description:
-              'A list of absolute host paths that should be accessible within the sandbox.',
-            items: { type: 'string' },
-          },
-          networkAccess: {
-            type: 'boolean',
-            description: 'Whether the sandbox should have internet access.',
-          },
-        },
-      },
-    ],
   },
   ModelDefinition: {
     type: 'object',

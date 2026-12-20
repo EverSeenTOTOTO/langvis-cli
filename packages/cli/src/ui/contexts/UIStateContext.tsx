@@ -27,7 +27,6 @@ import type { SessionStatsState } from '../contexts/SessionContext.js';
 
 import { type UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
 import type { TerminalBackgroundColor } from '../utils/terminalCapabilityManager.js';
-import type { BackgroundTask } from '../hooks/useExecutionLifecycle.js';
 
 export interface UIState {
   history: HistoryItem[];
@@ -109,10 +108,6 @@ export interface UIState {
   // NOTE: This is for performance profiling only.
   rootUiRef: React.MutableRefObject<DOMElement | null>;
   isRestarting: boolean;
-  activePtyId: number | undefined;
-  backgroundTaskCount: number;
-  isBackgroundTaskVisible: boolean;
-  embeddedShellFocused: boolean;
   showDebugProfiler: boolean;
   showFullTodos: boolean;
   bannerData: {
@@ -123,10 +118,6 @@ export interface UIState {
   customDialog: React.ReactNode | null;
   terminalBackgroundColor: TerminalBackgroundColor;
   settingsNonce: number;
-  backgroundTasks: Map<number, BackgroundTask>;
-  activeBackgroundTaskPid: number | null;
-  backgroundTaskHeight: number;
-  isBackgroundTaskListOpen: boolean;
   newAgents: AgentDefinition[] | null;
   showIsExpandableHint: boolean;
   hintMode: boolean;

@@ -17,41 +17,20 @@ import mock from 'mock-fs';
 import { FileCommandLoader } from './FileCommandLoader.js';
 import { assert, vi } from 'vitest';
 import { createMockCommandContext } from '../test-utils/mockCommandContext.js';
+import { type PromptPipelineContent } from './prompt-processors/types.js';
 import {
-  SHELL_INJECTION_TRIGGER,
-  SHORTHAND_ARGS_PLACEHOLDER,
-  type PromptPipelineContent,
-} from './prompt-processors/types.js';
-import {
-  ConfirmationRequiredError,
-  ShellProcessor,
-} from './prompt-processors/shellProcessor.js';
-import { DefaultArgumentProcessor } from './prompt-processors/argumentProcessor.js';
-import { CommandKind, type CommandContext } from '../ui/commands/types.js';
+  DefaultArgumentProcessor,
+  ShorthandArgsProcessor,
+} from './prompt-processors/argumentProcessor.js';
+import { CommandKind } from '../ui/commands/types.js';
 import { AtFileProcessor } from './prompt-processors/atFileProcessor.js';
 
-const mockShellProcess = vi.hoisted(() => vi.fn());
 const mockAtFileProcess = vi.hoisted(() => vi.fn());
 vi.mock('./prompt-processors/atFileProcessor.js', () => ({
   AtFileProcessor: vi.fn().mockImplementation(() => ({
     process: mockAtFileProcess,
   })),
 }));
-vi.mock('./prompt-processors/shellProcessor.js', () => ({
-  ShellProcessor: vi.fn().mockImplementation(() => ({
-    process: mockShellProcess,
-  })),
-  ConfirmationRequiredError: class extends Error {
-    constructor(
-      message: string,
-      public commandsToConfirm: string[],
-    ) {
-      super(message);
-      this.name = 'ConfirmationRequiredError';
-    }
-  },
-}));
-
 vi.mock('./prompt-processors/argumentProcessor.js', async (importOriginal) => {
   const original =
     await importOriginal<
@@ -61,6 +40,9 @@ vi.mock('./prompt-processors/argumentProcessor.js', async (importOriginal) => {
     DefaultArgumentProcessor: vi
       .fn()
       .mockImplementation(() => new original.DefaultArgumentProcessor()),
+    ShorthandArgsProcessor: vi
+      .fn()
+      .mockImplementation(() => new original.ShorthandArgsProcessor()),
   };
 });
 vi.mock('@google/gemini-cli-core', async (importOriginal) => {
@@ -89,28 +71,6 @@ describe('FileCommandLoader', () => {
     const { glob: actualGlob } =
       await vi.importActual<typeof import('glob')>('glob');
     vi.mocked(glob.glob).mockImplementation(actualGlob);
-    mockShellProcess.mockImplementation(
-      (prompt: PromptPipelineContent, context: CommandContext) => {
-        const userArgsRaw = context?.invocation?.args || '';
-        // This is a simplified mock. A real implementation would need to iterate
-        // through all parts and process only the text parts.
-        const firstTextPart = prompt.find(
-          (p) => typeof p === 'string' || 'text' in p,
-        );
-        let textContent = '';
-        if (typeof firstTextPart === 'string') {
-          textContent = firstTextPart;
-        } else if (firstTextPart && 'text' in firstTextPart) {
-          textContent = firstTextPart.text ?? '';
-        }
-
-        const processedText = textContent.replaceAll(
-          SHORTHAND_ARGS_PLACEHOLDER,
-          userArgsRaw,
-        );
-        return Promise.resolve([{ text: processedText }]);
-      },
-    );
     mockAtFileProcess.mockImplementation(async (prompt: string) => prompt);
   });
 
@@ -478,7 +438,7 @@ describe('FileCommandLoader', () => {
   });
 
   describe('Processor Instantiation Logic', () => {
-    it('instantiates only DefaultArgumentProcessor if no {{args}} or !{} are present', async () => {
+    it('instantiates only DefaultArgumentProcessor if no {{args}} are present', async () => {
       const userCommandsDir = Storage.getUserCommandsDir();
       mock({
         [userCommandsDir]: {
@@ -489,11 +449,10 @@ describe('FileCommandLoader', () => {
       const loader = new FileCommandLoader(null as unknown as Config);
       await loader.loadCommands(signal);
 
-      expect(ShellProcessor).not.toHaveBeenCalled();
       expect(DefaultArgumentProcessor).toHaveBeenCalledTimes(1);
     });
 
-    it('instantiates only ShellProcessor if {{args}} is present (but not !{})', async () => {
+    it('instantiates only ShorthandArgsProcessor if {{args}} is present', async () => {
       const userCommandsDir = Storage.getUserCommandsDir();
       mock({
         [userCommandsDir]: {
@@ -504,37 +463,7 @@ describe('FileCommandLoader', () => {
       const loader = new FileCommandLoader(null as unknown as Config);
       await loader.loadCommands(signal);
 
-      expect(ShellProcessor).toHaveBeenCalledTimes(1);
-      expect(DefaultArgumentProcessor).not.toHaveBeenCalled();
-    });
-
-    it('instantiates ShellProcessor and DefaultArgumentProcessor if !{} is present (but not {{args}})', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'shell.toml': `prompt = "Prompt with !{cmd}"`,
-        },
-      });
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      await loader.loadCommands(signal);
-
-      expect(ShellProcessor).toHaveBeenCalledTimes(1);
-      expect(DefaultArgumentProcessor).toHaveBeenCalledTimes(1);
-    });
-
-    it('instantiates only ShellProcessor if both {{args}} and !{} are present', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'both.toml': `prompt = "Prompt with {{args}} and !{cmd}"`,
-        },
-      });
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      await loader.loadCommands(signal);
-
-      expect(ShellProcessor).toHaveBeenCalledTimes(1);
+      expect(ShorthandArgsProcessor).toHaveBeenCalledTimes(1);
       expect(DefaultArgumentProcessor).not.toHaveBeenCalled();
     });
 
@@ -550,27 +479,10 @@ describe('FileCommandLoader', () => {
       await loader.loadCommands(signal);
 
       expect(AtFileProcessor).toHaveBeenCalledTimes(1);
-      expect(ShellProcessor).not.toHaveBeenCalled();
       expect(DefaultArgumentProcessor).toHaveBeenCalledTimes(1);
     });
 
-    it('instantiates ShellProcessor and AtFileProcessor if !{} and @{} are present', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'shell-and-at.toml': `prompt = "Run !{cmd} with @{file.txt}"`,
-        },
-      });
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      await loader.loadCommands(signal);
-
-      expect(ShellProcessor).toHaveBeenCalledTimes(1);
-      expect(AtFileProcessor).toHaveBeenCalledTimes(1);
-      expect(DefaultArgumentProcessor).toHaveBeenCalledTimes(1); // because no {{args}}
-    });
-
-    it('instantiates only ShellProcessor and AtFileProcessor if {{args}} and @{} are present', async () => {
+    it('instantiates AtFileProcessor and ShorthandArgsProcessor if {{args}} and @{} are present', async () => {
       const userCommandsDir = Storage.getUserCommandsDir();
       mock({
         [userCommandsDir]: {
@@ -581,13 +493,13 @@ describe('FileCommandLoader', () => {
       const loader = new FileCommandLoader(null as unknown as Config);
       await loader.loadCommands(signal);
 
-      expect(ShellProcessor).toHaveBeenCalledTimes(1);
       expect(AtFileProcessor).toHaveBeenCalledTimes(1);
+      expect(ShorthandArgsProcessor).toHaveBeenCalledTimes(1);
       expect(DefaultArgumentProcessor).not.toHaveBeenCalled();
     });
   });
 
-  describe('Argument Handling Integration (via ShellProcessor)', () => {
+  describe('Argument Handling Integration (via DefaultArgumentProcessor)', () => {
     it('correctly processes a command with {{args}}', async () => {
       const userCommandsDir = Storage.getUserCommandsDir();
       mock({
@@ -651,235 +563,6 @@ describe('FileCommandLoader', () => {
         const expectedContent =
           'This is the instruction.\n\n/model_led 1.2.0 added "a feature"';
         expect(result.content).toEqual([{ text: expectedContent }]);
-      }
-    });
-  });
-
-  describe('Shell Processor Integration', () => {
-    it('instantiates ShellProcessor if {{args}} is present (even without shell trigger)', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'args_only.toml': `prompt = "Hello {{args}}"`,
-        },
-      });
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      await loader.loadCommands(signal);
-
-      expect(ShellProcessor).toHaveBeenCalledWith('args_only');
-    });
-    it('instantiates ShellProcessor if the trigger is present', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'shell.toml': `prompt = "Run this: ${SHELL_INJECTION_TRIGGER}echo hello}"`,
-        },
-      });
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      await loader.loadCommands(signal);
-
-      expect(ShellProcessor).toHaveBeenCalledWith('shell');
-    });
-
-    it('does not instantiate ShellProcessor if no triggers ({{args}} or !{}) are present', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'regular.toml': `prompt = "Just a regular prompt"`,
-        },
-      });
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      await loader.loadCommands(signal);
-
-      expect(ShellProcessor).not.toHaveBeenCalled();
-    });
-
-    it('returns a "submit_prompt" action if shell processing succeeds', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'shell.toml': `prompt = "Run !{echo 'hello'}"`,
-        },
-      });
-      mockShellProcess.mockResolvedValue([{ text: 'Run hello' }]);
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      const commands = await loader.loadCommands(signal);
-      const command = commands.find((c) => c.name === 'shell');
-      expect(command).toBeDefined();
-
-      const result = await command!.action!(
-        createMockCommandContext({
-          invocation: { raw: '/shell', name: 'shell', args: '' },
-        }),
-        '',
-      );
-
-      expect(result?.type).toBe('submit_prompt');
-      if (result?.type === 'submit_prompt') {
-        expect(result.content).toEqual([{ text: 'Run hello' }]);
-      }
-    });
-
-    it('returns a "confirm_shell_commands" action if shell processing requires it', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      const rawInvocation = '/shell rm -rf /';
-      mock({
-        [userCommandsDir]: {
-          'shell.toml': `prompt = "Run !{rm -rf /}"`,
-        },
-      });
-
-      // Mock the processor to throw the specific error
-      const error = new ConfirmationRequiredError('Confirmation needed', [
-        'rm -rf /',
-      ]);
-      mockShellProcess.mockRejectedValue(error);
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      const commands = await loader.loadCommands(signal);
-      const command = commands.find((c) => c.name === 'shell');
-      expect(command).toBeDefined();
-
-      const result = await command!.action!(
-        createMockCommandContext({
-          invocation: { raw: rawInvocation, name: 'shell', args: 'rm -rf /' },
-        }),
-        'rm -rf /',
-      );
-
-      expect(result?.type).toBe('confirm_shell_commands');
-      if (result?.type === 'confirm_shell_commands') {
-        expect(result.commandsToConfirm).toEqual(['rm -rf /']);
-        expect(result.originalInvocation.raw).toBe(rawInvocation);
-      }
-    });
-
-    it('re-throws other errors from the processor', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'shell.toml': `prompt = "Run !{something}"`,
-        },
-      });
-
-      const genericError = new Error('Something else went wrong');
-      mockShellProcess.mockRejectedValue(genericError);
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      const commands = await loader.loadCommands(signal);
-      const command = commands.find((c) => c.name === 'shell');
-      expect(command).toBeDefined();
-
-      await expect(
-        command!.action!(
-          createMockCommandContext({
-            invocation: { raw: '/shell', name: 'shell', args: '' },
-          }),
-          '',
-        ),
-      ).rejects.toThrow('Something else went wrong');
-    });
-    it('assembles the processor pipeline in the correct order (AtFile -> Shell -> Default)', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          // This prompt uses !{}, @{}, but NOT {{args}}, so all processors should be active.
-          'pipeline.toml': `
-              prompt = "Shell says: !{echo foo}. File says: @{./bar.txt}"
-            `,
-        },
-        './bar.txt': 'bar content',
-      });
-
-      const defaultProcessMock = vi
-        .fn()
-        .mockImplementation((p: PromptPipelineContent) =>
-          Promise.resolve([
-            { text: `${(p[0] as { text: string }).text}-default-processed` },
-          ]),
-        );
-
-      mockShellProcess.mockImplementation((p: PromptPipelineContent) =>
-        Promise.resolve([
-          { text: `${(p[0] as { text: string }).text}-shell-processed` },
-        ]),
-      );
-
-      mockAtFileProcess.mockImplementation((p: PromptPipelineContent) =>
-        Promise.resolve([
-          { text: `${(p[0] as { text: string }).text}-at-file-processed` },
-        ]),
-      );
-
-      vi.mocked(DefaultArgumentProcessor).mockImplementation(
-        () =>
-          ({
-            process: defaultProcessMock,
-          }) as unknown as DefaultArgumentProcessor,
-      );
-
-      const loader = new FileCommandLoader(null as unknown as Config);
-      const commands = await loader.loadCommands(signal);
-      const command = commands.find((c) => c.name === 'pipeline');
-      expect(command).toBeDefined();
-
-      const result = await command!.action!(
-        createMockCommandContext({
-          invocation: {
-            raw: '/pipeline baz',
-            name: 'pipeline',
-            args: 'baz',
-          },
-        }),
-        'baz',
-      );
-
-      expect(mockAtFileProcess.mock.invocationCallOrder[0]).toBeLessThan(
-        mockShellProcess.mock.invocationCallOrder[0],
-      );
-      expect(mockShellProcess.mock.invocationCallOrder[0]).toBeLessThan(
-        defaultProcessMock.mock.invocationCallOrder[0],
-      );
-
-      // Verify the flow of the prompt through the processors
-      // 1. AtFile processor runs first
-      expect(mockAtFileProcess).toHaveBeenCalledWith(
-        [{ text: expect.stringContaining('@{./bar.txt}') }],
-        expect.any(Object),
-      );
-      // 2. Shell processor runs second
-      expect(mockShellProcess).toHaveBeenCalledWith(
-        [{ text: expect.stringContaining('-at-file-processed') }],
-        expect.any(Object),
-      );
-      // 3. Default processor runs third
-      expect(defaultProcessMock).toHaveBeenCalledWith(
-        [{ text: expect.stringContaining('-shell-processed') }],
-        expect.any(Object),
-      );
-
-      if (result?.type === 'submit_prompt') {
-        const contentAsArray = Array.isArray(result.content)
-          ? result.content
-          : [result.content];
-        expect(contentAsArray.length).toBeGreaterThan(0);
-        const firstPart = contentAsArray[0];
-
-        if (typeof firstPart === 'object' && firstPart && 'text' in firstPart) {
-          expect(firstPart.text).toContain(
-            '-at-file-processed-shell-processed-default-processed',
-          );
-        } else {
-          assert.fail(
-            'First part of content is not a text part or is a string',
-          );
-        }
-      } else {
-        assert.fail('Incorrect action type');
       }
     });
   });

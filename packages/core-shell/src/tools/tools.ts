@@ -7,7 +7,6 @@
 import type { FunctionDeclaration, PartListUnion } from '@google/genai';
 import { ToolErrorType } from './tool-error.js';
 import type { GrepMatch } from './grep-utils.js';
-import type { ShellExecutionConfig } from '../services/shellExecutionService.js';
 import { SchemaValidator } from '../utils/schemaValidator.js';
 import type { AnsiOutput } from '../utils/terminalSerializer.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
@@ -39,7 +38,6 @@ export type ForcedToolDecision = 'allow' | 'deny' | 'ask_user';
 export interface ExecuteOptions {
   abortSignal: AbortSignal;
   updateOutput?: (output: ToolLiveOutput) => void;
-  shellExecutionConfig?: ShellExecutionConfig;
   setExecutionIdCallback?: (executionId: number) => void;
 }
 
@@ -1028,7 +1026,6 @@ export interface ToolSandboxExpansionConfirmationDetails {
   title: string;
   command: string;
   rootCommand: string;
-  additionalPermissions: import('../services/sandboxManager.js').SandboxPermissions;
   onConfirm: (outcome: ToolConfirmationOutcome) => Promise<void>;
 }
 

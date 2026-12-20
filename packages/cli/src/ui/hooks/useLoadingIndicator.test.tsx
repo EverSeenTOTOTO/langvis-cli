@@ -9,10 +9,7 @@ import { act } from 'react';
 import { render } from '../../test-utils/render.js';
 import { useLoadingIndicator } from './useLoadingIndicator.js';
 import { StreamingState } from '../types.js';
-import {
-  PHRASE_CHANGE_INTERVAL_MS,
-  INTERACTIVE_SHELL_WAITING_PHRASE,
-} from './usePhraseCycler.js';
+import { PHRASE_CHANGE_INTERVAL_MS } from './usePhraseCycler.js';
 import { WITTY_LOADING_PHRASES } from '../constants/wittyPhrases.js';
 import { INFORMATIVE_TIPS } from '../constants/tips.js';
 import type { RetryAttemptPayload } from '@google/gemini-cli-core';
@@ -31,7 +28,8 @@ describe('useLoadingIndicator', () => {
 
   const renderLoadingIndicatorHook = async (
     initialStreamingState: StreamingState,
-    initialShouldShowFocusHint: boolean = false,
+    // 历史参数位：原来是 shell 焦点提示开关，功能已删，保留位置以免改动所有调用点。
+    _initialShouldShowFocusHint: boolean = false,
     initialRetryStatus: RetryAttemptPayload | null = null,
     initialShowTips: boolean = true,
     initialShowWit: boolean = true,
@@ -40,14 +38,12 @@ describe('useLoadingIndicator', () => {
     let hookResult: ReturnType<typeof useLoadingIndicator>;
     function TestComponent({
       streamingState,
-      shouldShowFocusHint,
       retryStatus,
       showTips,
       showWit,
       errorVerbosity,
     }: {
       streamingState: StreamingState;
-      shouldShowFocusHint?: boolean;
       retryStatus?: RetryAttemptPayload | null;
       showTips?: boolean;
       showWit?: boolean;
@@ -55,7 +51,6 @@ describe('useLoadingIndicator', () => {
     }) {
       hookResult = useLoadingIndicator({
         streamingState,
-        shouldShowFocusHint: !!shouldShowFocusHint,
         retryStatus: retryStatus || null,
         showTips,
         showWit,
@@ -67,7 +62,6 @@ describe('useLoadingIndicator', () => {
     const { rerender, waitUntilReady } = await render(
       <TestComponent
         streamingState={initialStreamingState}
-        shouldShowFocusHint={initialShouldShowFocusHint}
         retryStatus={initialRetryStatus}
         showTips={initialShowTips}
         showWit={initialShowWit}
@@ -82,7 +76,6 @@ describe('useLoadingIndicator', () => {
       },
       rerender: async (newProps: {
         streamingState: StreamingState;
-        shouldShowFocusHint?: boolean;
         retryStatus?: RetryAttemptPayload | null;
         showTips?: boolean;
         showWit?: boolean;
@@ -107,25 +100,6 @@ describe('useLoadingIndicator', () => {
     const { result } = await renderLoadingIndicatorHook(StreamingState.Idle);
     expect(result.current.elapsedTime).toBe(0);
     expect(result.current.currentLoadingPhrase).toBeUndefined();
-  });
-
-  it('should show interactive shell waiting phrase when shouldShowFocusHint is true', async () => {
-    vi.spyOn(Math, 'random').mockImplementation(() => 0.5); // Always witty
-    const { result, rerender } = await renderLoadingIndicatorHook(
-      StreamingState.Responding,
-      false,
-    );
-
-    await act(async () => {
-      await rerender({
-        streamingState: StreamingState.Responding,
-        shouldShowFocusHint: true,
-      });
-    });
-
-    expect(result.current.currentLoadingPhrase).toBe(
-      INTERACTIVE_SHELL_WAITING_PHRASE,
-    );
   });
 
   it('should reflect values when Responding', async () => {

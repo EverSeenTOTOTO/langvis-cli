@@ -5,7 +5,6 @@
  */
 
 import { vi } from 'vitest';
-import { NoopSandboxManager } from '@google/gemini-cli-core';
 import type { Config } from '@google/gemini-cli-core';
 import {
   createTestMergedSettings,
@@ -18,7 +17,6 @@ import {
  */
 export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
   ({
-    getSandbox: vi.fn(() => undefined),
     getQuestion: vi.fn(() => ''),
     isInteractive: vi.fn(() => false),
     isInitialized: vi.fn(() => true),
@@ -115,27 +113,16 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     getClassifierThreshold: vi.fn().mockResolvedValue(undefined),
     getBannerTextNoCapacityIssues: vi.fn().mockResolvedValue(''),
     getBannerTextCapacityIssues: vi.fn().mockResolvedValue(''),
-    isInteractiveShellEnabled: vi.fn().mockReturnValue(false),
     getDisableAlwaysAllow: vi.fn().mockReturnValue(false),
     isSkillsSupportEnabled: vi.fn().mockReturnValue(false),
     reloadSkills: vi.fn().mockResolvedValue(undefined),
     reloadAgents: vi.fn().mockResolvedValue(undefined),
     getUseRipgrep: vi.fn().mockReturnValue(false),
-    getEnableInteractiveShell: vi.fn().mockReturnValue(false),
     getSkipNextSpeakerCheck: vi.fn().mockReturnValue(false),
     getRetryFetchErrors: vi.fn().mockReturnValue(true),
     getEnableShellOutputEfficiency: vi.fn().mockReturnValue(true),
     getShellToolInactivityTimeout: vi.fn().mockReturnValue(300000),
     getRequestTimeoutMs: vi.fn().mockReturnValue(undefined),
-    getShellExecutionConfig: vi.fn().mockReturnValue({
-      sandboxManager: new NoopSandboxManager(),
-      sanitizationConfig: {
-        allowedEnvironmentVariables: [],
-        blockedEnvironmentVariables: [],
-        enableEnvironmentVariableRedaction: false,
-      },
-    }),
-    setShellExecutionConfig: vi.fn(),
     getEnableToolOutputTruncation: vi.fn().mockReturnValue(true),
     getTruncateToolOutputThreshold: vi.fn().mockReturnValue(1000),
     getTruncateToolOutputLines: vi.fn().mockReturnValue(100),

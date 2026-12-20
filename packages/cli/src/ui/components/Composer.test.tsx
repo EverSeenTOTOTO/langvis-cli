@@ -401,19 +401,6 @@ describe('Composer', () => {
       expect(output).toBe('');
     });
 
-    it('renders LoadingIndicator when embedded shell is focused but background shell is visible', async () => {
-      const uiState = createMockUIState({
-        streamingState: StreamingState.Responding,
-        embeddedShellFocused: true,
-        isBackgroundTaskVisible: true,
-      });
-
-      const { lastFrame } = await renderComposer(uiState);
-
-      const output = lastFrame();
-      expect(output).toContain('LoadingIndicator');
-    });
-
     it('renders LoadingIndicator when streaming in full UI mode (审批档位由 LangvisStatusLine 承担)', async () => {
       const uiState = createMockUIState({
         streamingState: StreamingState.Responding,
@@ -429,19 +416,6 @@ describe('Composer', () => {
       const output = lastFrame();
       expect(output).toContain('LoadingIndicator: Thinking');
       expect(output).toContain('⏸ default');
-    });
-
-    it('does NOT render LoadingIndicator when embedded shell is focused and background shell is NOT visible', async () => {
-      const uiState = createMockUIState({
-        streamingState: StreamingState.Responding,
-        embeddedShellFocused: true,
-        isBackgroundTaskVisible: false,
-      });
-
-      const { lastFrame } = await renderComposer(uiState);
-
-      const output = lastFrame();
-      expect(output).not.toContain('LoadingIndicator');
     });
   });
 

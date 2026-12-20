@@ -20,7 +20,6 @@ import {
   resolveTelemetrySettings,
   FatalConfigError,
   getErrorMessage,
-  getPty,
   debugLogger,
   ASK_USER_TOOL_NAME,
   getVersion,
@@ -45,7 +44,6 @@ import {
   type LoadedSettings,
 } from './settings.js';
 
-import { loadSandboxConfig } from './sandboxConfig.js';
 import { resolvePath } from '../utils/resolvePath.js';
 import { isRecord } from '../utils/settingsUtils.js';
 import { RESUME_LATEST } from '../utils/sessionUtils.js';
@@ -56,7 +54,6 @@ import { runExitCleanup } from '../utils/cleanup.js';
 export interface CliArgs {
   query: string | undefined;
   model: string | undefined;
-  sandbox: boolean | string | undefined;
   debug: boolean | undefined;
   prompt: string | undefined;
   promptInteractive: string | undefined;
@@ -293,11 +290,6 @@ export async function parseArguments(
             }
             return trimmed;
           },
-        })
-        .option('sandbox', {
-          alias: 's',
-          type: 'boolean',
-          description: 'Run in sandbox?',
         })
 
         .option('yolo', {
@@ -557,10 +549,6 @@ export async function loadCliConfig(
   const worktreeSettings =
     options.worktreeSettings ?? (await resolveWorktreeSettings(cwd));
 
-  if (argv.sandbox) {
-    process.env['GEMINI_SANDBOX'] = 'true';
-  }
-
   const includeDirectoryTree = settings.context?.includeDirectoryTree ?? true;
 
   const folderTrust =
@@ -746,14 +734,10 @@ export async function loadCliConfig(
     specifiedModel === GEMINI_MODEL_ALIAS_AUTO
       ? defaultModel
       : specifiedModel || defaultModel;
-  const sandboxConfig = await loadSandboxConfig(settings, argv);
-
   const screenReader =
     argv.screenReader !== undefined
       ? argv.screenReader
       : (settings.ui?.accessibility?.screenReader ?? false);
-
-  const ptyInfo = await getPty();
 
   const adminSkillsEnabled = settings.admin?.skills?.enabled ?? true;
 
@@ -784,8 +768,6 @@ export async function loadCliConfig(
     sessionId,
     clientVersion: await getVersion(),
     embeddingModel: DEFAULT_GEMINI_EMBEDDING_MODEL,
-    sandbox: sandboxConfig,
-    toolSandboxing: false,
     targetDir: cwd,
     includeDirectoryTree,
     includeDirectories,
@@ -806,12 +788,6 @@ export async function loadCliConfig(
     toolCallCommand: settings.tools?.callCommand,
     agents: settings.agents,
     adminSkillsEnabled,
-    blockedEnvironmentVariables:
-      settings.security?.environmentVariableRedaction?.blocked,
-    allowedEnvironmentVariables:
-      settings.security?.environmentVariableRedaction?.allowed,
-    enableEnvironmentVariableRedaction:
-      settings.security?.environmentVariableRedaction?.enabled,
     approvalMode,
     disableYoloMode:
       settings.security?.disableYoloMode || settings.admin?.secureModeEnabled,
@@ -854,12 +830,6 @@ export async function loadCliConfig(
     trustedFolder,
     useBackgroundColor: settings.ui?.useBackgroundColor,
     useAlternateBuffer: settings.ui?.useAlternateBuffer,
-    enableInteractiveShell: settings.tools?.shell?.enableInteractiveShell,
-    shellBackgroundCompletionBehavior: settings.tools?.shell
-      ?.backgroundCompletionBehavior as string | undefined,
-    shellToolInactivityTimeout: settings.tools?.shell?.inactivityTimeout,
-    enableShellOutputEfficiency:
-      settings.tools?.shell?.enableShellOutputEfficiency ?? true,
     // In ACP mode, always skip the next-speaker check. This check triggers
     // recursive continuation turns inside GeminiClient.processTurn() that
     // conflict with ACP's explicit turn management via session/prompt,
@@ -877,7 +847,6 @@ export async function loadCliConfig(
     fakeResponsesNonStrict: argv.fakeResponsesNonStrict,
     recordResponses: argv.recordResponses,
     vertexAiRouting: settings.billing?.vertexAi,
-    ptyInfo: ptyInfo?.name,
     rawOutput: argv.rawOutput,
     acceptRawOutputRisk: argv.acceptRawOutputRisk,
     // langvis：模型集来自后端，恒走动态模型配置（ModelDialog 动态路径）

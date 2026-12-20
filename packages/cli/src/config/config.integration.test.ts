@@ -106,7 +106,6 @@ describe('Configuration Integration Tests', () => {
         cwd: '/tmp',
         model: 'test-model',
         embeddingModel: 'test-embedding-model',
-        sandbox: undefined,
         targetDir: tempDir,
         debugMode: false,
         fileFiltering,
@@ -134,7 +133,6 @@ describe('Configuration Integration Tests', () => {
         cwd: '/tmp',
         model: 'test-model',
         embeddingModel: 'test-embedding-model',
-        sandbox: undefined,
         targetDir: tempDir,
         debugMode: false,
         fileFiltering: {
@@ -155,7 +153,6 @@ describe('Configuration Integration Tests', () => {
         cwd: '/tmp',
         model: 'test-model',
         embeddingModel: 'test-embedding-model',
-        sandbox: undefined,
         targetDir: tempDir,
         debugMode: false,
         checkpointing: true,

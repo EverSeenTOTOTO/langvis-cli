@@ -75,7 +75,6 @@ import {
   SettingScope,
   LoadedSettings,
   sanitizeEnvVar,
-  createTestMergedSettings,
   resetSettingsCacheForTesting,
 } from './settings.js';
 import { GEMINI_DIR, Storage, AuthType } from '@google/gemini-cli-core';
@@ -1497,7 +1496,6 @@ describe('Settings Loading and Merging', () => {
       );
 
       const settings = loadSettings(MOCK_WORKSPACE_DIR);
-      expect(settings.merged.tools?.sandbox).toBe(true);
       expect(settings.merged.context?.fileName).toBe('WORKSPACE.md');
       expect(settings.merged.ui?.theme).toBe('dark');
     });
@@ -1530,7 +1528,6 @@ describe('Settings Loading and Merging', () => {
 
       const settings = loadSettings(MOCK_WORKSPACE_DIR);
 
-      expect(settings.merged.tools?.sandbox).toBe(false); // User setting
       expect(settings.merged.context?.fileName).toBe('USER.md'); // User setting
       expect(settings.merged.ui?.theme).toBe('dark'); // User setting
     });
@@ -1563,7 +1560,6 @@ describe('Settings Loading and Merging', () => {
 
       const settings = loadSettings(MOCK_WORKSPACE_DIR);
 
-      expect(settings.merged.tools?.sandbox).toBe(false); // User setting
       expect(settings.merged.context?.fileName).toBe('USER.md'); // User setting
     });
   });
@@ -1667,36 +1663,6 @@ describe('Settings Loading and Merging', () => {
 
       expect(process.env['TESTTEST']).not.toEqual('1234');
       expect(process.env['GEMINI_API_KEY']).toEqual('test-key');
-    });
-
-    it('loads whitelisted env files from untrusted spaces if sandboxing is enabled', () => {
-      setup({ isFolderTrustEnabled: true, isWorkspaceTrustedValue: false });
-      const settings = createTestMergedSettings({
-        tools: { sandbox: true },
-      });
-      loadEnvironment(settings, MOCK_WORKSPACE_DIR, isWorkspaceTrusted);
-
-      // GEMINI_API_KEY is in the whitelist, so it should be loaded.
-      expect(process.env['GEMINI_API_KEY']).toEqual('test-key');
-      // TESTTEST is NOT in the whitelist, so it should be blocked.
-      expect(process.env['TESTTEST']).not.toEqual('1234');
-    });
-
-    it('loads whitelisted env files from untrusted spaces if sandboxing is enabled via CLI flag', () => {
-      const originalArgv = [...process.argv];
-      process.argv.push('-s');
-      try {
-        setup({ isFolderTrustEnabled: true, isWorkspaceTrustedValue: false });
-        const settings = createTestMergedSettings({
-          tools: { sandbox: false },
-        });
-        loadEnvironment(settings, MOCK_WORKSPACE_DIR, isWorkspaceTrusted);
-
-        expect(process.env['GEMINI_API_KEY']).toEqual('test-key');
-        expect(process.env['TESTTEST']).not.toEqual('1234');
-      } finally {
-        process.argv = originalArgv;
-      }
     });
   });
 

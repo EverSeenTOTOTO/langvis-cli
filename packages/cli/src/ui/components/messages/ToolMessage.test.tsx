@@ -52,18 +52,12 @@ describe('<ToolMessage />', () => {
     borderDimColor: false,
   };
 
-  const mockSetEmbeddedShellFocused = vi.fn();
-  const uiActions = {
-    setEmbeddedShellFocused: mockSetEmbeddedShellFocused,
-  };
-
   // Helper to render with context
   const renderWithContext = async (
     ui: React.ReactElement,
     streamingState: StreamingState,
   ) =>
     renderWithProviders(ui, {
-      uiActions,
       uiState: { streamingState },
       width: 80,
     });
@@ -438,7 +432,6 @@ describe('<ToolMessage />', () => {
           availableTerminalHeight={40}
         />,
         {
-          uiActions,
           uiState: {
             streamingState: StreamingState.Idle,
             constrainHeight: true,
@@ -474,7 +467,6 @@ describe('<ToolMessage />', () => {
           availableTerminalHeight={undefined}
         />,
         {
-          uiActions,
           uiState: { streamingState: StreamingState.Idle },
           width: 80,
           config: makeFakeConfig({ useAlternateBuffer: false }),
@@ -502,7 +494,6 @@ describe('<ToolMessage />', () => {
           renderOutputAsMarkdown={false}
         />,
         {
-          uiActions,
           uiState: { streamingState: StreamingState.Idle },
           width: 80,
           config: makeFakeConfig({ useAlternateBuffer: false }),

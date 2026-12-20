@@ -17,7 +17,6 @@ const LOW_VERBOSITY_RETRY_HINT_ATTEMPT_THRESHOLD = 2;
 
 export interface UseLoadingIndicatorProps {
   streamingState: StreamingState;
-  shouldShowFocusHint: boolean;
   retryStatus: RetryAttemptPayload | null;
   showTips?: boolean;
   showWit?: boolean;
@@ -28,7 +27,6 @@ export interface UseLoadingIndicatorProps {
 
 export const useLoadingIndicator = ({
   streamingState,
-  shouldShowFocusHint,
   retryStatus,
   showTips = true,
   showWit = false,
@@ -47,7 +45,7 @@ export const useLoadingIndicator = ({
   const { currentTip, currentWittyPhrase } = usePhraseCycler(
     isPhraseCyclingActive,
     isWaiting,
-    shouldShowFocusHint,
+    false,
     showTips,
     showWit,
     customWittyPhrases,

@@ -9,12 +9,11 @@ import { createMockSettings } from '../../test-utils/settings.js';
 import { makeFakeConfig, CoreToolCallStatus } from '@google/gemini-cli-core';
 import { waitFor } from '../../test-utils/async.js';
 import { MainContent } from './MainContent.js';
-import { getToolGroupBorderAppearance } from '../utils/borderStyles.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Box, Text } from 'ink';
+import { type IndividualToolCallDisplay } from '../types.js';
 import { act, useState, type JSX } from 'react';
 import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
-import { SHELL_COMMAND_NAME } from '../constants.js';
 
 vi.mock('@google/gemini-cli-core', async (importOriginal) => {
   const actual =
@@ -34,11 +33,6 @@ import {
   useUIState,
   type UIState,
 } from '../contexts/UIStateContext.js';
-import { type IndividualToolCallDisplay } from '../types.js';
-import {
-  type ConfirmingToolState,
-  useConfirmingTool,
-} from '../hooks/useConfirmingTool.js';
 
 // Mock dependencies
 vi.mock('ink-spinner', () => ({
@@ -102,239 +96,6 @@ vi.mock('./shared/ScrollableList.js', () => ({
   ),
   SCROLL_TO_ITEM_END: 0,
 }));
-
-import { theme } from '../semantic-colors.js';
-import { type BackgroundTask } from '../hooks/shellReducer.js';
-
-describe('getToolGroupBorderAppearance', () => {
-  const mockBackgroundTasks = new Map<number, BackgroundTask>();
-  const activeShellPtyId = 123;
-
-  it('returns default empty values for non-tool_group items', () => {
-    const item = { type: 'user' as const, text: 'Hello', id: 1 };
-    const result = getToolGroupBorderAppearance(
-      item,
-      null,
-      false,
-      [],
-      mockBackgroundTasks,
-    );
-    expect(result).toEqual({ borderColor: '', borderDimColor: false });
-  });
-
-  it('inspects only the last pending tool_group item if current has no tools', () => {
-    const item = { type: 'tool_group' as const, tools: [], id: -1 };
-    const pendingItems = [
-      {
-        type: 'tool_group' as const,
-        tools: [
-          {
-            callId: '1',
-            name: 'some_tool',
-            description: '',
-            status: CoreToolCallStatus.Executing,
-            ptyId: undefined,
-            resultDisplay: undefined,
-            confirmationDetails: undefined,
-          } as IndividualToolCallDisplay,
-        ],
-      },
-      {
-        type: 'tool_group' as const,
-        tools: [
-          {
-            callId: '2',
-            name: 'other_tool',
-            description: '',
-            status: CoreToolCallStatus.Success,
-            ptyId: undefined,
-            resultDisplay: undefined,
-            confirmationDetails: undefined,
-          } as IndividualToolCallDisplay,
-        ],
-      },
-    ];
-
-    // Only the last item (Success) should be inspected, so hasPending = false.
-    // The previous item was Executing (pending) but it shouldn't be counted.
-    const result = getToolGroupBorderAppearance(
-      item,
-      null,
-      false,
-      pendingItems,
-      mockBackgroundTasks,
-    );
-    expect(result).toEqual({
-      borderColor: theme.border.default,
-      borderDimColor: false,
-    });
-  });
-
-  it('returns default border for completed normal tools', () => {
-    const item = {
-      type: 'tool_group' as const,
-      tools: [
-        {
-          callId: '1',
-          name: 'some_tool',
-          description: '',
-          status: CoreToolCallStatus.Success,
-          ptyId: undefined,
-          resultDisplay: undefined,
-          confirmationDetails: undefined,
-        } as IndividualToolCallDisplay,
-      ],
-      id: -1,
-    };
-    const result = getToolGroupBorderAppearance(
-      item,
-      null,
-      false,
-      [],
-      mockBackgroundTasks,
-    );
-    expect(result).toEqual({
-      borderColor: theme.border.default,
-      borderDimColor: false,
-    });
-  });
-
-  it('returns warning border for pending normal tools', () => {
-    const item = {
-      type: 'tool_group' as const,
-      tools: [
-        {
-          callId: '1',
-          name: 'some_tool',
-          description: '',
-          status: CoreToolCallStatus.Executing,
-          ptyId: undefined,
-          resultDisplay: undefined,
-          confirmationDetails: undefined,
-        } as IndividualToolCallDisplay,
-      ],
-      id: -1,
-    };
-    const result = getToolGroupBorderAppearance(
-      item,
-      null,
-      false,
-      [],
-      mockBackgroundTasks,
-    );
-    expect(result).toEqual({
-      borderColor: theme.status.warning,
-      borderDimColor: true,
-    });
-  });
-
-  it('returns active border for executing shell commands', () => {
-    const item = {
-      type: 'tool_group' as const,
-      tools: [
-        {
-          callId: '1',
-          name: SHELL_COMMAND_NAME,
-          description: '',
-          status: CoreToolCallStatus.Executing,
-          ptyId: activeShellPtyId,
-          resultDisplay: undefined,
-          confirmationDetails: undefined,
-        } as IndividualToolCallDisplay,
-      ],
-      id: 1,
-    };
-    // While executing shell commands, it's dim false, border active
-    const result = getToolGroupBorderAppearance(
-      item,
-      activeShellPtyId,
-      false,
-      [],
-      mockBackgroundTasks,
-    );
-    expect(result).toEqual({
-      borderColor: theme.ui.active,
-      borderDimColor: true,
-    });
-  });
-
-  it('returns focus border for focused executing shell commands', () => {
-    const item = {
-      type: 'tool_group' as const,
-      tools: [
-        {
-          callId: '1',
-          name: SHELL_COMMAND_NAME,
-          description: '',
-          status: CoreToolCallStatus.Executing,
-          ptyId: activeShellPtyId,
-          resultDisplay: undefined,
-          confirmationDetails: undefined,
-        } as IndividualToolCallDisplay,
-      ],
-      id: 1,
-    };
-    // When focused, it's dim false, border focus
-    const result = getToolGroupBorderAppearance(
-      item,
-      activeShellPtyId,
-      true,
-      [],
-      mockBackgroundTasks,
-    );
-    expect(result).toEqual({
-      borderColor: theme.ui.focus,
-      borderDimColor: false,
-    });
-  });
-
-  it('returns active border and dims color for background executing shell command when another shell is active', () => {
-    const item = {
-      type: 'tool_group' as const,
-      tools: [
-        {
-          callId: '1',
-          name: SHELL_COMMAND_NAME,
-          description: '',
-          status: CoreToolCallStatus.Executing,
-          ptyId: 456, // Different ptyId, not active
-          resultDisplay: undefined,
-          confirmationDetails: undefined,
-        } as IndividualToolCallDisplay,
-      ],
-      id: -1,
-    };
-    const result = getToolGroupBorderAppearance(
-      item,
-      activeShellPtyId,
-      false,
-      [],
-      mockBackgroundTasks,
-    );
-    expect(result).toEqual({
-      borderColor: theme.ui.active,
-      borderDimColor: true,
-    });
-  });
-
-  it('handles empty tools with active shell turn (isCurrentlyInShellTurn)', () => {
-    const item = { type: 'tool_group' as const, tools: [], id: -1 };
-
-    // active shell turn
-    const result = getToolGroupBorderAppearance(
-      item,
-      activeShellPtyId,
-      true,
-      [],
-      mockBackgroundTasks,
-    );
-    // Since there are no tools to inspect, it falls back to empty pending, but isCurrentlyInShellTurn=true
-    // so it counts as pending shell.
-    expect(result.borderColor).toEqual(theme.ui.focus);
-    // It shouldn't be dim because there are no tools to say it isEmbeddedShellFocused = false
-    expect(result.borderDimColor).toBe(false);
-  });
-});
 
 describe('MainContent', () => {
   const defaultMockUiState = {
@@ -634,84 +395,6 @@ describe('MainContent', () => {
     unmount();
   });
 
-  it('renders a ToolConfirmationQueue without an extra line when preceded by hidden tools', async () => {
-    const { ApprovalMode, WRITE_FILE_DISPLAY_NAME } = await import(
-      '@google/gemini-cli-core'
-    );
-    const hiddenToolCalls = [
-      {
-        callId: 'tool-hidden',
-        name: WRITE_FILE_DISPLAY_NAME,
-        approvalMode: ApprovalMode.PLAN,
-        status: CoreToolCallStatus.Success,
-        resultDisplay: 'Hidden content',
-      } as Partial<IndividualToolCallDisplay> as IndividualToolCallDisplay,
-    ];
-
-    const confirmingTool = {
-      tool: {
-        callId: 'call-1',
-        name: 'exit_plan_mode',
-        status: CoreToolCallStatus.AwaitingApproval,
-        confirmationDetails: {
-          type: 'exit_plan_mode' as const,
-          planPath: '/path/to/plan',
-        },
-      },
-      index: 1,
-      total: 1,
-    };
-
-    const uiState = {
-      ...defaultMockUiState,
-      history: [{ id: 1, type: 'user', text: 'Apply plan' }],
-      pendingHistoryItems: [
-        {
-          type: 'tool_group' as const,
-          tools: hiddenToolCalls,
-          borderBottom: true,
-        },
-      ],
-    };
-
-    // We need to mock useConfirmingTool to return our confirmingTool
-    vi.mocked(useConfirmingTool).mockReturnValue(
-      confirmingTool as unknown as ConfirmingToolState,
-    );
-
-    mockUseSettings.mockReturnValue(
-      createMockSettings({
-        security: { enablePermanentToolApproval: true },
-        ui: { errorVerbosity: 'full' },
-      }),
-    );
-
-    let lastFrame!: () => string;
-    let unmount!: () => void;
-    await act(async () => {
-      const res = await renderWithProviders(<MainContent />, {
-        uiState: uiState as Partial<UIState>,
-        config: makeFakeConfig({ useAlternateBuffer: false }),
-      });
-      lastFrame = res.lastFrame;
-      unmount = res.unmount;
-    });
-
-    await waitFor(() => {
-      const output = lastFrame();
-      // The output should NOT contain 'Hidden content'
-      expect(output).not.toContain('Hidden content');
-      // The output should contain the confirmation header
-      expect(output).toContain('Ready to start implementation?');
-      // Wait for the async error message to appear
-      expect(output).toContain('File not found: /path/to/plan');
-    });
-
-    // Snapshot will reveal if there are extra blank lines
-    expect(lastFrame()).toMatchSnapshot();
-    unmount();
-  });
-
   it('renders a spurious line when a tool group has only hidden tools and borderBottom true', async () => {
     const { ApprovalMode, WRITE_FILE_DISPLAY_NAME } = await import(
       '@google/gemini-cli-core'
@@ -808,19 +491,11 @@ describe('MainContent', () => {
   });
 
   describe('MainContent Tool Output Height Logic', () => {
+    // 工具输出的高度约束：ASB 下按可用高度滚动，普通模式按静态区上限。
     const testCases = [
       {
-        name: 'ASB mode - Focused shell should expand',
+        name: 'ASB mode - Constrained height',
         isAlternateBuffer: true,
-        embeddedShellFocused: true,
-        constrainHeight: true,
-        shouldShowLine1: false,
-        staticAreaMaxItemHeight: 15,
-      },
-      {
-        name: 'ASB mode - Unfocused shell',
-        isAlternateBuffer: true,
-        embeddedShellFocused: false,
         constrainHeight: true,
         shouldShowLine1: false,
         staticAreaMaxItemHeight: 15,
@@ -828,15 +503,14 @@ describe('MainContent', () => {
       {
         name: 'Normal mode - Constrained height',
         isAlternateBuffer: false,
-        embeddedShellFocused: false,
         constrainHeight: true,
-        shouldShowLine1: false,
+        // 没有本地 shell 的专用截断：普通模式下工具输出按静态区上限滚动，首行保留。
+        shouldShowLine1: true,
         staticAreaMaxItemHeight: 15,
       },
       {
         name: 'Normal mode - Unconstrained height',
         isAlternateBuffer: false,
-        embeddedShellFocused: false,
         constrainHeight: false,
         shouldShowLine1: true,
         staticAreaMaxItemHeight: 15,
@@ -847,13 +521,11 @@ describe('MainContent', () => {
       '$name',
       async ({
         isAlternateBuffer,
-        embeddedShellFocused,
         constrainHeight,
         shouldShowLine1,
         staticAreaMaxItemHeight,
       }) => {
         vi.mocked(useAlternateBuffer).mockReturnValue(isAlternateBuffer);
-        const ptyId = 123;
         const uiState = {
           ...defaultMockUiState,
           history: [],
@@ -864,7 +536,7 @@ describe('MainContent', () => {
               tools: [
                 {
                   callId: 'call_1',
-                  name: SHELL_COMMAND_NAME,
+                  name: 'read_file',
                   status: CoreToolCallStatus.Executing,
                   description: 'Running a long command...',
                   // 20 lines of output.
@@ -873,7 +545,6 @@ describe('MainContent', () => {
                     { length: 20 },
                     (_, i) => `Line ${i + 1}`,
                   ).join('\n'),
-                  ptyId,
                   confirmationDetails: undefined,
                 },
               ],
@@ -885,8 +556,6 @@ describe('MainContent', () => {
           terminalWidth: 100,
           mainAreaWidth: 100,
           thought: null,
-          embeddedShellFocused,
-          activePtyId: embeddedShellFocused ? ptyId : undefined,
           constrainHeight,
           isEditorDialogOpen: false,
           slashCommands: [],

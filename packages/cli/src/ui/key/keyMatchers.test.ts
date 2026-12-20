@@ -425,11 +425,6 @@ describe('keyMatchers', () => {
       ],
     },
     {
-      command: Command.FOCUS_SHELL_INPUT,
-      positive: [createKey('tab')],
-      negative: [createKey('f6'), createKey('f', { ctrl: true })],
-    },
-    {
       command: Command.TOGGLE_YOLO,
       positive: [createKey('y', { ctrl: true })],
       negative: [createKey('y'), createKey('y', { alt: true })],
@@ -438,16 +433,6 @@ describe('keyMatchers', () => {
       command: Command.CYCLE_APPROVAL_MODE,
       positive: [createKey('tab', { shift: true })],
       negative: [createKey('tab')],
-    },
-    {
-      command: Command.TOGGLE_BACKGROUND_SHELL,
-      positive: [createKey('b', { ctrl: true })],
-      negative: [createKey('f10'), createKey('b')],
-    },
-    {
-      command: Command.TOGGLE_BACKGROUND_SHELL_LIST,
-      positive: [createKey('l', { ctrl: true })],
-      negative: [createKey('l')],
     },
   ];
 

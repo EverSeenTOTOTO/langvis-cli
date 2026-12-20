@@ -30,7 +30,7 @@ import {
   type UIActions,
   UIActionsContext,
 } from '../ui/contexts/UIActionsContext.js';
-import { type HistoryItemToolGroup, StreamingState } from '../ui/types.js';
+import { StreamingState } from '../ui/types.js';
 import { ToolActionsProvider } from '../ui/contexts/ToolActionsContext.js';
 import { AskUserActionsProvider } from '../ui/contexts/AskUserActionsContext.js';
 import { TerminalProvider } from '../ui/contexts/TerminalContext.js';
@@ -574,10 +574,6 @@ const mockUIActions: UIActions = {
   toggleCleanUiDetailsVisible: vi.fn(),
   revealCleanUiDetailsTemporarily: vi.fn(),
   handleWarning: vi.fn(),
-  setEmbeddedShellFocused: vi.fn(),
-  dismissBackgroundTask: vi.fn(),
-  setActiveBackgroundTaskPid: vi.fn(),
-  setIsBackgroundTaskListOpen: vi.fn(),
   onHintInput: vi.fn(),
   onHintBackspace: vi.fn(),
   onHintClear: vi.fn(),
@@ -704,10 +700,6 @@ export const renderWithProviders = async (
 
   const finalUIActions = { ...mockUIActions, ...uiActions };
 
-  const allToolCalls = (finalUiState.pendingHistoryItems || [])
-    .filter((item): item is HistoryItemToolGroup => item.type === 'tool_group')
-    .flatMap((item) => item.tools);
-
   capturedOverflowState = undefined;
   capturedOverflowActions = undefined;
 
@@ -726,8 +718,6 @@ export const renderWithProviders = async (
                       <UIActionsContext.Provider value={finalUIActions}>
                         <OverflowProvider>
                           <ToolActionsProvider
-                            config={finalConfig}
-                            toolCalls={allToolCalls}
                             isExpanded={
                               toolActions?.isExpanded ??
                               vi.fn().mockReturnValue(false)

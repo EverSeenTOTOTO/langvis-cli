@@ -13,8 +13,11 @@ import type {
   HistoryItemToolGroup,
   IndividualToolCallDisplay,
 } from '../types.js';
-import type { BackgroundTask } from '../hooks/shellReducer.js';
-import type { TrackedToolCall } from '../hooks/useToolScheduler.js';
+// 调度器在跑的工具调用（按 request.name 取名）；本地调度器已删，只有类型形状还在用。
+interface TrackedToolCall {
+  status: CoreToolCallStatus;
+  request: { name: string };
+}
 
 function isTrackedToolCall(
   tool: IndividualToolCallDisplay | TrackedToolCall,
@@ -33,10 +36,7 @@ export function getToolGroupBorderAppearance(
         type: 'tool_group';
         tools: Array<IndividualToolCallDisplay | TrackedToolCall>;
       },
-  activeShellPtyId: number | null | undefined,
-  embeddedShellFocused: boolean | undefined,
   allPendingItems: HistoryItemWithoutId[] = [],
-  backgroundTasks: Map<number, BackgroundTask> = new Map(),
 ): { borderColor: string; borderDimColor: boolean } {
   if (item.type !== 'tool_group') {
     return { borderColor: '', borderDimColor: false };
@@ -74,24 +74,6 @@ export function getToolGroupBorderAppearance(
     }
   });
 
-  const isEmbeddedShellFocused = toolsToInspect.some((t) => {
-    if (isTrackedToolCall(t)) {
-      return (
-        isShellTool(t.request.name) &&
-        t.status === 'executing' &&
-        t.pid === activeShellPtyId &&
-        !!embeddedShellFocused
-      );
-    } else {
-      return (
-        isShellTool(t.name) &&
-        t.status === CoreToolCallStatus.Executing &&
-        t.ptyId === activeShellPtyId &&
-        !!embeddedShellFocused
-      );
-    }
-  });
-
   const isShellCommand = toolsToInspect.some((t) => {
     if (isTrackedToolCall(t)) {
       return isShellTool(t.request.name);
@@ -100,31 +82,16 @@ export function getToolGroupBorderAppearance(
     }
   });
 
-  // If we have an active PTY that isn't a background shell, then the current
-  // pending batch is definitely a shell batch.
-  const isCurrentlyInShellTurn =
-    !!activeShellPtyId && !backgroundTasks.has(activeShellPtyId);
-
-  const isShell =
-    isShellCommand || (item.tools.length === 0 && isCurrentlyInShellTurn);
-  const isPending =
-    hasPending || (item.tools.length === 0 && isCurrentlyInShellTurn);
-
-  const isEffectivelyFocused =
-    isEmbeddedShellFocused ||
-    (item.tools.length === 0 &&
-      isCurrentlyInShellTurn &&
-      !!embeddedShellFocused);
-
-  const borderColor = isEffectivelyFocused
-    ? theme.ui.focus
-    : isShell && isPending
+  const isShell = isShellCommand;
+  const isPending = hasPending;
+  const borderColor =
+    isShell && isPending
       ? theme.ui.active
       : isPending
         ? theme.status.warning
         : theme.border.default;
 
-  const borderDimColor = isPending && (!isShell || !isEffectivelyFocused);
+  const borderDimColor = isPending && !isShell;
 
   return { borderColor, borderDimColor };
 }

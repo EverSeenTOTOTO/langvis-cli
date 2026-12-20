@@ -530,7 +530,6 @@ const USER_GCP_PROJECT = '_GEMINI_USER_GCP_PROJECT';
 export function setUpCloudShellEnvironment(
   envFilePath: string | null,
   isTrusted: boolean,
-  isSandboxed: boolean,
   selectedAuthType?: string,
 ): void {
   // Special handling for GOOGLE_CLOUD_PROJECT in Cloud Shell:
@@ -564,7 +563,7 @@ export function setUpCloudShellEnvironment(
     if (parsedEnv['GOOGLE_CLOUD_PROJECT']) {
       // .env file takes precedence in Cloud Shell
       value = parsedEnv['GOOGLE_CLOUD_PROJECT'];
-      if (!isTrusted && isSandboxed) {
+      if (!isTrusted) {
         value = sanitizeEnvVar(value);
       }
     }
@@ -595,11 +594,6 @@ export function loadEnvironment(
   const relevantArgs =
     doubleDashIndex === -1 ? args : args.slice(0, doubleDashIndex);
 
-  const isSandboxed =
-    !!settings.tools?.sandbox ||
-    relevantArgs.includes('-s') ||
-    relevantArgs.includes('--sandbox');
-
   const shouldIgnoreEnv =
     !!settings.advanced?.ignoreLocalEnv ||
     relevantArgs.includes('--ignore-env');
@@ -609,12 +603,7 @@ export function loadEnvironment(
   // Cloud Shell environment variable handling
   if (process.env['CLOUD_SHELL'] === 'true') {
     const selectedAuthType = settings.security?.auth?.selectedType;
-    setUpCloudShellEnvironment(
-      envFilePath,
-      isTrusted,
-      isSandboxed,
-      selectedAuthType,
-    );
+    setUpCloudShellEnvironment(envFilePath, isTrusted, selectedAuthType);
   }
 
   if (envFilePath) {

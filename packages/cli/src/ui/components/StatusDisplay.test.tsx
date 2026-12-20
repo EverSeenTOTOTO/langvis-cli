@@ -18,14 +18,8 @@ import type { TextBuffer } from './shared/text-buffer.js';
 
 // Mock child components to simplify testing
 vi.mock('./ContextSummaryDisplay.js', () => ({
-  ContextSummaryDisplay: (props: {
-    skillCount: number;
-    backgroundProcessCount: number;
-  }) => (
-    <Text>
-      Mock Context Summary Display (Skills: {props.skillCount}, Shells:{' '}
-      {props.backgroundProcessCount})
-    </Text>
+  ContextSummaryDisplay: (props: { skillCount: number }) => (
+    <Text>Mock Context Summary Display (Skills: {props.skillCount})</Text>
   ),
 }));
 
@@ -127,18 +121,6 @@ describe('StatusDisplay', () => {
       settings,
     );
     expect(lastFrame({ allowEmpty: true })).toBe('');
-    unmount();
-  });
-
-  it('passes backgroundTaskCount to ContextSummaryDisplay', async () => {
-    const uiState = createMockUIState({
-      backgroundTaskCount: 3,
-    });
-    const { lastFrame, unmount } = await renderStatusDisplay(
-      { hideContextSummary: false },
-      uiState,
-    );
-    expect(lastFrame()).toContain('Shells: 3');
     unmount();
   });
 });
