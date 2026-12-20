@@ -54,16 +54,30 @@ function createWasmPlugins() {
   return [wasmBinaryPlugin, wasmLoader({ mode: 'embedded' })];
 }
 
-const external = [
-  '@lydell/node-pty',
-  'node-pty',
-  '@lydell/node-pty-darwin-arm64',
-  '@lydell/node-pty-darwin-x64',
-  '@lydell/node-pty-linux-x64',
-  '@lydell/node-pty-win32-arm64',
-  '@lydell/node-pty-win32-x64',
-  '@github/keytar',
-];
+// Ink 在 DEV 下动态 import devtools.js（react-devtools-core + ws ≈ 800KB）；
+// langvis 关闭了 devtools，产物里用空模块顶替，不发出这个 chunk。
+function createInkDevtoolsStubPlugin() {
+  return {
+    name: 'ink-devtools-stub',
+    setup(build) {
+      build.onResolve({ filter: /^\.\/devtools\.js$/ }, (args) => {
+        if (
+          args.resolveDir &&
+          /node_modules[/]ink[/]build$/.test(args.resolveDir)
+        ) {
+          return { path: 'ink-devtools-stub', namespace: 'ink-devtools-stub' };
+        }
+        return undefined;
+      });
+      build.onLoad({ filter: /.*/, namespace: 'ink-devtools-stub' }, () => ({
+        contents: 'export {};',
+        loader: 'js',
+      }));
+    },
+  };
+}
+
+const external = ['.node'];
 
 const baseConfig = {
   bundle: true,
@@ -72,6 +86,9 @@ const baseConfig = {
   external,
   loader: { '.node': 'file' },
   write: true,
+  // 产物是部署件：去空白/压缩语法，但保留标识符，栈里的函数名仍可读。
+  minifyWhitespace: true,
+  minifySyntax: true,
 };
 
 const commonAliases = {
@@ -98,7 +115,7 @@ const cliConfig = {
     ),
     'process.env.DEV': JSON.stringify(process.env.DEV || 'false'),
   },
-  plugins: createWasmPlugins(),
+  plugins: [...createWasmPlugins(), createInkDevtoolsStubPlugin()],
   alias: {
     'is-in-ci': path.resolve(__dirname, 'packages/cli/src/patches/is-in-ci.ts'),
     'https-proxy-agent': path.resolve(

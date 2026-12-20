@@ -219,15 +219,6 @@ const SETTINGS_SCHEMA = {
           { value: 'auto_edit', label: 'Auto Edit' },
         ],
       },
-      devtools: {
-        type: 'boolean',
-        label: 'DevTools',
-        category: 'General',
-        requiresRestart: false,
-        default: false,
-        description: 'Enable DevTools inspector on launch.',
-        showInDialog: false,
-      },
       enableAutoUpdateNotification: {
         type: 'boolean',
         label: 'Enable Auto Update Notification',

@@ -15,7 +15,6 @@ import { WorkspaceContext } from '../utils/workspaceContext.js';
 import { ApprovalMode } from '../policy/types.js';
 import { coreEvents } from '../utils/events.js';
 import { GeminiClient } from '../core/client.js';
-import { ResourceRegistry } from '../resources/resource-registry.js';
 import { SkillManager } from '../skills/skillManager.js';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import {
@@ -415,7 +414,6 @@ export class Config {
 
   private initialized = false;
   private skillManager?: SkillManager;
-  private _resourceRegistry?: ResourceRegistry;
   private _geminiClient?: GeminiClient;
   private fileSystemService?: FileSystemService;
   private fileDiscoveryService?: FileDiscoveryService;
@@ -547,13 +545,6 @@ export class Config {
 
   get promptId(): string {
     return this._promptId;
-  }
-
-  get resourceRegistry(): ResourceRegistry {
-    if (!this._resourceRegistry) {
-      this._resourceRegistry = new ResourceRegistry();
-    }
-    return this._resourceRegistry;
   }
 
   get geminiClient(): GeminiClient {
@@ -726,10 +717,6 @@ export class Config {
       }
     }
     return this.skillManager;
-  }
-
-  getResourceRegistry(): ResourceRegistry {
-    return this.resourceRegistry;
   }
 
   getDebugMode(): boolean {

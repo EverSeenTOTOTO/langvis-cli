@@ -58,12 +58,6 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     clientVersion: '1.0.0',
     getModel: vi.fn().mockReturnValue('gemini-pro'),
     getWorkingDir: vi.fn().mockReturnValue('/mock/cwd'),
-    getToolRegistry: vi.fn().mockReturnValue({
-      getTools: vi.fn().mockReturnValue([]),
-      getAllTools: vi.fn().mockReturnValue([]),
-    }),
-    getAgentRegistry: vi.fn().mockReturnValue({}),
-    getResourceRegistry: vi.fn().mockReturnValue({}),
     getSkillManager: vi.fn().mockReturnValue({
       isAdminEnabled: vi.fn().mockReturnValue(false),
     }),

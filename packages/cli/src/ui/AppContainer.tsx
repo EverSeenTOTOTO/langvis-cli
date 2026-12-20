@@ -1257,21 +1257,7 @@ export const AppContainer = (props: AppContainerProps) => {
       }
 
       if (keyMatchers[Command.SHOW_ERROR_DETAILS](key)) {
-        if (settings.merged.general.devtools) {
-          void (async () => {
-            const { toggleDevToolsPanel } = await import(
-              '../utils/devtoolsService.js'
-            );
-            await toggleDevToolsPanel(
-              config,
-              showErrorDetails,
-              () => setShowErrorDetails((prev) => !prev),
-              () => setShowErrorDetails(true),
-            );
-          })();
-        } else {
-          setShowErrorDetails((prev) => !prev);
-        }
+        setShowErrorDetails((prev) => !prev);
         return true;
       } else if (keyMatchers[Command.SHOW_FULL_TODOS](key)) {
         setShowFullTodos((prev) => !prev);
@@ -1298,8 +1284,6 @@ export const AppContainer = (props: AppContainerProps) => {
     [
       constrainHeight,
       setConstrainHeight,
-      setShowErrorDetails,
-      config,
       handleCtrlCPress,
       handleCtrlDPress,
       cancelOngoingRequest,
@@ -1310,8 +1294,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isAlternateBuffer,
       shortcutsHelpVisible,
       showTransientMessage,
-      settings.merged.general.devtools,
-      showErrorDetails,
       triggerExpandHint,
       keyMatchers,
       isHelpDismissKey,

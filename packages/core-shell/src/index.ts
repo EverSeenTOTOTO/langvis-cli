@@ -108,7 +108,6 @@ export { Storage } from './config/storage.js';
 export * from './config/projectRegistry.js';
 export * from './config/storageMigration.js';
 export * from './config/injectionService.js';
-export * from './resources/resource-registry.js';
 export * from './skills/skillLoader.js';
 export * from './skills/skillManager.js';
 export * from './availability/modelPolicy.js';

@@ -18,7 +18,6 @@ import {
   MAX_SUGGESTIONS_TO_SHOW,
   type Suggestion,
 } from '../components/SuggestionsDisplay.js';
-import { AsyncFzf } from 'fzf';
 
 const DEFAULT_SEARCH_TIMEOUT_MS = 5000;
 
@@ -107,63 +106,6 @@ export interface UseAtCompletionProps {
   cwd: string;
   setSuggestions: (suggestions: Suggestion[]) => void;
   setIsLoadingSuggestions: (isLoading: boolean) => void;
-}
-
-interface ResourceSuggestionCandidate {
-  searchKey: string;
-  suggestion: Suggestion;
-}
-
-function buildResourceCandidates(
-  config?: Config,
-): ResourceSuggestionCandidate[] {
-  const registry = config?.getResourceRegistry?.();
-  if (!registry) {
-    return [];
-  }
-
-  const resources = registry.getAllResources().map((resource) => {
-    // Use serverName:uri format to disambiguate resources from different MCP servers
-    const prefixedUri = `${resource.serverName}:${resource.uri}`;
-    return {
-      // Include prefixedUri in searchKey so users can search by the displayed format
-      searchKey: `${prefixedUri} ${resource.name ?? ''}`.toLowerCase(),
-      suggestion: {
-        label: prefixedUri,
-        value: prefixedUri,
-      },
-    } satisfies ResourceSuggestionCandidate;
-  });
-
-  return resources;
-}
-
-async function searchResourceCandidates(
-  pattern: string,
-  candidates: ResourceSuggestionCandidate[],
-): Promise<Suggestion[]> {
-  if (candidates.length === 0) {
-    return [];
-  }
-
-  const normalizedPattern = pattern.toLowerCase();
-  if (!normalizedPattern) {
-    return candidates
-      .slice(0, MAX_SUGGESTIONS_TO_SHOW)
-      .map((candidate) => candidate.suggestion);
-  }
-
-  const fzf = new AsyncFzf(candidates, {
-    selector: (candidate: ResourceSuggestionCandidate) => candidate.searchKey,
-  });
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-  const results: Array<{ item: ResourceSuggestionCandidate }> = await fzf.find(
-    normalizedPattern,
-    {
-      limit: MAX_SUGGESTIONS_TO_SHOW * 3,
-    },
-  );
-  return results.map((result) => result.item.suggestion);
 }
 
 export function useAtCompletion(props: UseAtCompletionProps): void {
@@ -388,28 +330,11 @@ export function useAtCompletion(props: UseAtCompletionProps): void {
           value: escapePath(p),
         }));
 
-        const resourceCandidates = buildResourceCandidates(config);
-        const resourceSuggestions = (
-          await searchResourceCandidates(
-            currentPattern ?? '',
-            resourceCandidates,
-          )
-        ).map((suggestion) => ({
-          ...suggestion,
-          label: suggestion.label.replace(/^@/, ''),
-          value: suggestion.value.replace(/^@/, ''),
-        }));
-
-        // Re-check after resource searches which are not abort-aware
         if (controller.signal.aborted) {
           return;
         }
 
-        const combinedSuggestions = [
-          ...fileSuggestions,
-          ...resourceSuggestions,
-        ];
-        dispatch({ type: 'SEARCH_SUCCESS', payload: combinedSuggestions });
+        dispatch({ type: 'SEARCH_SUCCESS', payload: fileSuggestions });
       } catch (error) {
         if (!(error instanceof Error && error.name === 'AbortError')) {
           dispatch({ type: 'ERROR' });

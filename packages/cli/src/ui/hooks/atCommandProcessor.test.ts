@@ -134,10 +134,6 @@ describe('handleAtCommand', () => {
       }),
       getUsageStatisticsEnabled: () => false,
       getEnableExtensionReloading: () => false,
-      getResourceRegistry: () => ({
-        findResourceByUri: () => undefined,
-        getAllResources: () => [],
-      }),
       getApprovalMode: () => ApprovalMode.DEFAULT,
     } as unknown as Config;
   });
@@ -1538,13 +1534,6 @@ describe('checkPermissions', () => {
 
     mockConfig = {
       getTargetDir: () => testRootDir,
-      getAgentRegistry: () => ({
-        getDefinition: () => undefined,
-      }),
-      getResourceRegistry: () => ({
-        findResourceByUri: () => undefined,
-        getAllResources: () => [],
-      }),
       validatePathAccess: () => null,
     } as unknown as Config;
   });

@@ -4,12 +4,5 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+// langvis：只剩文件系统夹具；PTY 驱动的 test-rig、MCP 测试服务器与性能/记忆基线随功能删除。
 export * from './file-system-test-helpers.js';
-export * from './fixtures/agents.js';
-export * from './memory-baselines.js';
-export * from './memory-test-harness.js';
-export * from './perf-test-harness.js';
-export * from './mock-utils.js';
-export * from './test-mcp-server.js';
-export * from './test-rig.js';
-export * from './env-setup.js';

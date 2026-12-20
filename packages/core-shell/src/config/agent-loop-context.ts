@@ -5,7 +5,6 @@
  */
 
 import type { GeminiClient } from '../core/client.js';
-import type { ResourceRegistry } from '../resources/resource-registry.js';
 import type { Config } from './config.js';
 
 /**
@@ -21,9 +20,6 @@ export interface AgentLoopContext {
 
   /** The unique ID for the parent session if this is a subagent. */
   readonly parentSessionId?: string;
-
-  /** The registry of resources available to the agent in this context. */
-  readonly resourceRegistry: ResourceRegistry;
 
   /** The client used to communicate with the LLM in this context. */
   readonly geminiClient: GeminiClient;
