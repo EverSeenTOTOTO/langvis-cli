@@ -212,7 +212,6 @@ export * from './telemetry/startupProfiler.js';
 export * from './telemetry/constants.js';
 export * from './telemetry/tool-call-decision.js';
 export * from './commands/extensions.js';
-export * from './billing/billing.js';
 export * from './code_assist/admin/admin_controls.js';
 export * from './tools/read-many-files.js';
 export * from './tools/glob.js';

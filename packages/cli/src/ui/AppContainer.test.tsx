@@ -62,7 +62,6 @@ const terminalNotificationsMocks = vi.hoisted(() => ({
   })),
 }));
 
-
 /** ExtensionManager 已随体系裁剪——测试旧 mock 面用空 stub 顶替。 */
 class ExtensionManager {
   getExtensions(): unknown[] {
@@ -115,7 +114,6 @@ import ansiEscapes from 'ansi-escapes';
 import { type LoadedSettings } from '../config/settings.js';
 import { createMockSettings } from '../test-utils/settings.js';
 import type { InitializationResult } from '../core/initializer.js';
-import { useQuotaAndFallback } from './hooks/useQuotaAndFallback.js';
 import { StreamingState, MessageType } from './types.js';
 import { UIStateContext, type UIState } from './contexts/UIStateContext.js';
 import {
@@ -143,19 +141,16 @@ vi.mock('ink', async (importOriginal) => {
 });
 
 import { InputContext, type InputState } from './contexts/InputContext.js';
-import { QuotaContext, type QuotaState } from './contexts/QuotaContext.js';
 
 // Helper component will read the context values provided by AppContainer
 // so we can assert against them in our tests.
 let capturedUIState: UIState;
 let capturedInputState: InputState;
-let capturedQuotaState: QuotaState;
 let capturedUIActions: UIActions;
 let capturedOverflowActions: OverflowActions;
 function TestContextConsumer() {
   capturedUIState = useContext(UIStateContext)!;
   capturedInputState = useContext(InputContext)!;
-  capturedQuotaState = useContext(QuotaContext)!;
   capturedUIActions = useContext(UIActionsContext)!;
   capturedOverflowActions = useOverflowActions()!;
   return null;
@@ -165,7 +160,6 @@ vi.mock('./App.js', () => ({
   App: TestContextConsumer,
 }));
 
-vi.mock('./hooks/useQuotaAndFallback.js');
 vi.mock('./hooks/useHistoryManager.js');
 vi.mock('./hooks/useThemeCommand.js');
 vi.mock('./auth/useAuth.js');
@@ -316,7 +310,6 @@ describe('AppContainer State Management', () => {
     render(getAppContainer(props));
 
   // Create typed mocks for all hooks
-  const mockedUseQuotaAndFallback = useQuotaAndFallback as Mock;
   const mockedUseHistory = useHistory as Mock;
   const mockedUseThemeCommand = useThemeCommand as Mock;
   const mockedUseAuthCommand = useAuthCommand as Mock;
@@ -378,10 +371,6 @@ describe('AppContainer State Management', () => {
     capturedUIState = null!;
 
     // **Provide a default return value for EVERY mocked hook.**
-    mockedUseQuotaAndFallback.mockReturnValue({
-      proQuotaRequest: null,
-      handleProQuotaChoice: vi.fn(),
-    });
     mockedUseHistory.mockReturnValue({
       history: [],
       addItem: vi.fn(),
@@ -807,14 +796,33 @@ describe('AppContainer State Management', () => {
         isFocused: false,
         hasReceivedFocusEvent: true,
       });
-      mockedUseQuotaAndFallback.mockReturnValue({
-        proQuotaRequest: { kind: 'upgrade' },
-        handleProQuotaChoice: vi.fn(),
-      });
+      // 另一个「需要用户动作」的对话框挂着：一个等待审批的工具调用
+      const pendingHistoryItems = [
+        {
+          type: 'tool_group',
+          tools: [
+            {
+              callId: 'pending-call',
+              name: 'run_shell_command',
+              description: 'Run command',
+              resultDisplay: undefined,
+              status: CoreToolCallStatus.AwaitingApproval,
+              confirmationDetails: {
+                type: 'exec',
+                title: 'Run shell command',
+                command: 'ls',
+                rootCommand: 'ls',
+                rootCommands: ['ls'],
+              },
+            },
+          ],
+        },
+      ];
       let currentStreamingState: 'idle' | 'responding' = 'responding';
       mockedUseGeminiStream.mockImplementation(() => ({
         ...DEFAULT_GEMINI_STREAM_MOCK,
         streamingState: currentStreamingState,
+        pendingHistoryItems,
       }));
 
       const { unmount, rerender } = await act(async () => renderAppContainer());
@@ -1390,56 +1398,6 @@ describe('AppContainer State Management', () => {
       // and updated as messages are processed through the recording service
       expect(mockChatRecordingService.recordMessageTokens).toBeDefined();
       expect(mockChatRecordingService.getCurrentConversation).toBeDefined();
-      unmount();
-    });
-  });
-
-  describe('Quota and Fallback Integration', () => {
-    it('passes a null proQuotaRequest to QuotaContext by default', async () => {
-      // The default mock from beforeEach already sets proQuotaRequest to null
-      const { unmount } = await act(async () => renderAppContainer());
-      // Assert that the context value is as expected
-      expect(capturedQuotaState.proQuotaRequest).toBeNull();
-      unmount();
-    });
-
-    it('passes a valid proQuotaRequest to QuotaContext when provided by the hook', async () => {
-      // Arrange: Create a mock request object that a UI dialog would receive
-      const mockRequest = {
-        failedModel: 'gemini-pro',
-        fallbackModel: 'gemini-flash',
-        resolve: vi.fn(),
-      };
-      mockedUseQuotaAndFallback.mockReturnValue({
-        proQuotaRequest: mockRequest,
-        handleProQuotaChoice: vi.fn(),
-      });
-
-      // Act: Render the container
-      const { unmount } = await act(async () => renderAppContainer());
-      // Assert: The mock request is correctly passed through the context
-      expect(capturedQuotaState.proQuotaRequest).toEqual(mockRequest);
-      unmount();
-    });
-
-    it('passes the handleProQuotaChoice function to UIActionsContext', async () => {
-      // Arrange: Create a mock handler function
-      const mockHandler = vi.fn();
-      mockedUseQuotaAndFallback.mockReturnValue({
-        proQuotaRequest: null,
-        handleProQuotaChoice: mockHandler,
-      });
-
-      // Act: Render the container
-      const { unmount } = await act(async () => renderAppContainer());
-      // Assert: The action in the context is the mock handler we provided
-      expect(capturedUIActions.handleProQuotaChoice).toBe(mockHandler);
-
-      // You can even verify that the plumbed function is callable
-      act(() => {
-        capturedUIActions.handleProQuotaChoice('retry_later');
-      });
-      expect(mockHandler).toHaveBeenCalledWith('retry_later');
       unmount();
     });
   });

@@ -25,7 +25,6 @@ import {
 import { App } from './App.js';
 import { AppContext } from './contexts/AppContext.js';
 import { UIStateContext, type UIState } from './contexts/UIStateContext.js';
-import { QuotaContext } from './contexts/QuotaContext.js';
 import {
   UIActionsContext,
   type UIActions,
@@ -36,7 +35,6 @@ import {
   AuthState,
   type ConfirmationRequest,
   type PermissionConfirmationRequest,
-  type QuotaStats,
   MessageType,
   StreamingState,
   type HistoryItemInfo,
@@ -49,8 +47,6 @@ import {
   type StartupWarning,
   type Config,
   type IdeContext,
-  type UserTierId,
-  type GeminiUserTier,
   type UserFeedbackPayload,
   type HookSystemMessagePayload,
   type AgentDefinition,
@@ -85,8 +81,6 @@ import {
   ChangeAuthRequestedError,
   ProjectIdRequiredError,
   buildUserSteeringHintPrompt,
-  logBillingEvent,
-  ApiKeyUpdatedEvent,
   LegacyAgentProtocol,
   type InjectionSource,
   ApprovalMode,
@@ -99,7 +93,6 @@ import { useHistory } from './hooks/useHistoryManager.js';
 import { useMemoryMonitor } from './hooks/useMemoryMonitor.js';
 import { useThemeCommand } from './hooks/useThemeCommand.js';
 import { useAuthCommand } from './auth/useAuth.js';
-import { useQuotaAndFallback } from './hooks/useQuotaAndFallback.js';
 import { useEditorSettings } from './hooks/useEditorSettings.js';
 import { useSettingsCommand } from './hooks/useSettingsCommand.js';
 import { useModelCommand } from './hooks/useModelCommand.js';
@@ -423,21 +416,6 @@ export const AppContainer = (props: AppContainerProps) => {
 
   const [currentModel, setCurrentModel] = useState(config.getModel());
 
-  const [userTier, setUserTier] = useState<UserTierId | undefined>(undefined);
-  const [quotaStats, setQuotaStats] = useState<QuotaStats | undefined>(() => {
-    const remaining = config.getQuotaRemaining();
-    const limit = config.getQuotaLimit();
-    const resetTime = config.getQuotaResetTime();
-    return remaining !== undefined ||
-      limit !== undefined ||
-      resetTime !== undefined
-      ? { remaining, limit, resetTime }
-      : undefined;
-  });
-  const [paidTier, setPaidTier] = useState<GeminiUserTier | undefined>(
-    undefined,
-  );
-
   const [isConfigInitialized, setConfigInitialized] = useState(false);
 
   const logger = useLogger(config);
@@ -525,29 +503,15 @@ export const AppContainer = (props: AppContainerProps) => {
     };
   }, [config, resumedSessionData]);
 
-  // Subscribe to fallback mode and model changes from core
+  // Subscribe to model changes from core
   useEffect(() => {
     const handleModelChanged = () => {
       setCurrentModel(config.getModel());
     };
 
-    const handleQuotaChanged = (payload: {
-      remaining: number | undefined;
-      limit: number | undefined;
-      resetTime?: string;
-    }) => {
-      setQuotaStats({
-        remaining: payload.remaining,
-        limit: payload.limit,
-        resetTime: payload.resetTime,
-      });
-    };
-
     coreEvents.on(CoreEvent.ModelChanged, handleModelChanged);
-    coreEvents.on(CoreEvent.QuotaChanged, handleQuotaChanged);
     return () => {
       coreEvents.off(CoreEvent.ModelChanged, handleModelChanged);
-      coreEvents.off(CoreEvent.QuotaChanged, handleQuotaChanged);
     };
   }, [config]);
 
@@ -720,27 +684,6 @@ export const AppContainer = (props: AppContainerProps) => {
     }
   }, [authState, authContext, setAuthState]);
 
-  const {
-    proQuotaRequest,
-    handleProQuotaChoice,
-    validationRequest,
-    handleValidationChoice,
-    // G1 AI Credits
-    overageMenuRequest,
-    handleOverageMenuChoice,
-    emptyWalletRequest,
-    handleEmptyWalletChoice,
-  } = useQuotaAndFallback({
-    config,
-    historyManager,
-    userTier,
-    paidTier,
-    settings,
-    setModelSwitchedFromQuotaError,
-    onShowAuthSelection: () => setAuthState(AuthState.Updating),
-    errorVerbosity: settings.merged.ui.errorVerbosity,
-  });
-
   // Derive auth state variables for backward compatibility with UIStateContext
   const isAuthDialogOpen = authState === AuthState.Updating;
   // TODO: Consider handling other auth types that should also skip the blocking screen
@@ -779,8 +722,6 @@ export const AppContainer = (props: AppContainerProps) => {
   const handleAuthSelect = useCallback(
     async (authType: AuthType | undefined, scope: LoadableSettingScope) => {
       if (authType) {
-        const previousAuthType =
-          config.getContentGeneratorConfig()?.authType ?? 'unknown';
         if (authType === AuthType.LOGIN_WITH_GOOGLE) {
           setAuthContext({ requiresRestart: true });
         } else {
@@ -793,10 +734,6 @@ export const AppContainer = (props: AppContainerProps) => {
           config.setRemoteAdminSettings(undefined);
           await config.refreshAuth(authType);
           setAuthState(AuthState.Authenticated);
-          logBillingEvent(
-            config,
-            new ApiKeyUpdatedEvent(previousAuthType, authType),
-          );
         } catch (e) {
           if (e instanceof ChangeAuthRequestedError) {
             return;
@@ -856,15 +793,6 @@ Logging in with Google... Restarting langvis CLI to continue.
     // Go back to auth method selection
     setAuthState(AuthState.Updating);
   }, [setAuthState]);
-
-  // Sync user tier from config when authentication changes
-  useEffect(() => {
-    // Only sync when not currently authenticating
-    if (authState === AuthState.Authenticated) {
-      setUserTier(config.getUserTier());
-      setPaidTier(config.getUserPaidTier());
-    }
-  }, [config, authState]);
 
   // Check for enforced auth type mismatch
   useEffect(() => {
@@ -1511,8 +1439,7 @@ Logging in with Google... Restarting langvis CLI to continue.
     !isResuming &&
     (streamingState === StreamingState.Idle ||
       streamingState === StreamingState.Responding ||
-      streamingState === StreamingState.WaitingForConfirmation) &&
-    !proQuotaRequest;
+      streamingState === StreamingState.WaitingForConfirmation);
 
   const observerRef = useRef<ResizeObserver | null>(null);
 
@@ -2170,10 +2097,6 @@ Logging in with Google... Restarting langvis CLI to continue.
     isEditorDialogOpen ||
     showPrivacyNotice ||
     showIdeRestartPrompt ||
-    !!proQuotaRequest ||
-    !!validationRequest ||
-    !!overageMenuRequest ||
-    !!emptyWalletRequest ||
     isSessionBrowserOpen ||
     authState === AuthState.AwaitingApiKeyInput ||
     isAwaitingLoginRestart ||
@@ -2195,10 +2118,6 @@ Logging in with Google... Restarting langvis CLI to continue.
     !!authConsentRequest ||
     hasConfirmUpdateExtensionRequests ||
     hasLoopDetectionConfirmationRequest ||
-    !!proQuotaRequest ||
-    !!validationRequest ||
-    !!overageMenuRequest ||
-    !!emptyWalletRequest ||
     !!customDialog;
 
   const loadingPhrases = settings.merged.ui.loadingPhrases;
@@ -2404,26 +2323,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       copyModeEnabled,
       inputWidth,
       suggestionsWidth,
-    ],
-  );
-
-  const quotaState = useMemo(
-    () => ({
-      userTier,
-      stats: quotaStats,
-      proQuotaRequest,
-      validationRequest,
-      // G1 AI Credits dialog state
-      overageMenuRequest,
-      emptyWalletRequest,
-    }),
-    [
-      userTier,
-      quotaStats,
-      proQuotaRequest,
-      validationRequest,
-      overageMenuRequest,
-      emptyWalletRequest,
     ],
   );
 
@@ -2696,11 +2595,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       refreshStatic,
       handleFinalSubmit,
       handleClearScreen,
-      handleProQuotaChoice,
-      handleValidationChoice,
-      // G1 AI Credits handlers
-      handleOverageMenuChoice,
-      handleEmptyWalletChoice,
       openSessionBrowser,
       closeSessionBrowser,
       handleResumeSession,
@@ -2797,10 +2691,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       refreshStatic,
       handleFinalSubmit,
       handleClearScreen,
-      handleProQuotaChoice,
-      handleValidationChoice,
-      handleOverageMenuChoice,
-      handleEmptyWalletChoice,
       openSessionBrowser,
       closeSessionBrowser,
       handleResumeSession,
@@ -2832,36 +2722,34 @@ Logging in with Google... Restarting langvis CLI to continue.
 
   return (
     <UIStateContext.Provider value={uiState}>
-      <QuotaContext.Provider value={quotaState}>
-        <InputContext.Provider value={inputState}>
-          <UIActionsContext.Provider value={uiActions}>
-            <ConfigContext.Provider value={config}>
-              <AppContext.Provider
-                value={{
-                  version: props.version,
-                  startupWarnings: props.startupWarnings || [],
-                }}
+      <InputContext.Provider value={inputState}>
+        <UIActionsContext.Provider value={uiActions}>
+          <ConfigContext.Provider value={config}>
+            <AppContext.Provider
+              value={{
+                version: props.version,
+                startupWarnings: props.startupWarnings || [],
+              }}
+            >
+              <ToolActionsProvider
+                config={config}
+                toolCalls={allToolCalls}
+                isExpanded={isExpanded}
+                toggleExpansion={toggleExpansion}
+                toggleAllExpansion={toggleAllExpansion}
               >
-                <ToolActionsProvider
-                  config={config}
-                  toolCalls={allToolCalls}
-                  isExpanded={isExpanded}
-                  toggleExpansion={toggleExpansion}
-                  toggleAllExpansion={toggleAllExpansion}
-                >
-                  <ShellFocusContext.Provider value={isFocused}>
-                    <MouseProvider mouseEventsEnabled={mouseMode}>
-                      <ScrollProvider>
-                        <App />
-                      </ScrollProvider>
-                    </MouseProvider>
-                  </ShellFocusContext.Provider>
-                </ToolActionsProvider>
-              </AppContext.Provider>
-            </ConfigContext.Provider>
-          </UIActionsContext.Provider>
-        </InputContext.Provider>
-      </QuotaContext.Provider>
+                <ShellFocusContext.Provider value={isFocused}>
+                  <MouseProvider mouseEventsEnabled={mouseMode}>
+                    <ScrollProvider>
+                      <App />
+                    </ScrollProvider>
+                  </MouseProvider>
+                </ShellFocusContext.Provider>
+              </ToolActionsProvider>
+            </AppContext.Provider>
+          </ConfigContext.Provider>
+        </UIActionsContext.Provider>
+      </InputContext.Provider>
     </UIStateContext.Provider>
   );
 };

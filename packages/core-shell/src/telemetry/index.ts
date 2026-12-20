@@ -61,7 +61,6 @@ export { runInDevTraceSpan } from './trace.js';
 export type { SpanMetadata } from './trace.js';
 
 export * from './uiTelemetry.js';
-export * from './billingEvents.js';
 
 export {
   recordCreditPurchaseClick,

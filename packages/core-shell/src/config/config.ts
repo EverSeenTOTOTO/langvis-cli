@@ -44,7 +44,6 @@ import {
 import { InjectionService } from './injectionService.js';
 import { TelemetryTarget } from '../telemetry/index.js';
 import { OutputFormat } from '../output/types.js';
-import type { OverageStrategy } from '../billing/billing.js';
 import type {
   UserTierId,
   GeminiUserTier,
@@ -52,6 +51,9 @@ import type {
   AdminControlsSettings,
 } from '../code_assist/types.js';
 import type { Experiments } from '../code_assist/experiments/experiments.js';
+
+/** 超额策略只是设置面的字段值，计费本身在 langvis 里不存在。 */
+export type OverageStrategy = 'always' | 'never' | 'ask';
 import type { ContextManagementConfig } from '../context/types.js';
 import type { HierarchicalMemory } from './memory.js';
 import type { ConversationRecord } from '../services/chatRecordingTypes.js';

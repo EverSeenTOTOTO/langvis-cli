@@ -132,8 +132,6 @@ export function logOnboardingStart(..._args: unknown[]): void {}
 
 export function logOnboardingSuccess(..._args: unknown[]): void {}
 
-export function logBillingEvent(..._args: unknown[]): void {}
-
 export async function logExtensionInstallEvent(
   _config: Config,
   _event: ExtensionInstallEvent,
