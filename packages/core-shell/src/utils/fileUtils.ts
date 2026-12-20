@@ -124,8 +124,12 @@ export function detectBOM(buf: Buffer): BOMInfo | null {
  * (Node has 'utf16le' but not 'utf16be'.)
  */
 function decodeUTF16BE(buf: Buffer): string {
-  if (buf.length === 0) return '';
-  const swapped = Buffer.from(buf); // swap16 mutates in place, so copy
+  // Ignore a partial trailing code unit (swap16 throws on an odd length),
+  // matching how Node's utf16le decoder and decodeUTF32 treat partial units.
+  const usable = buf.length - (buf.length % 2);
+  if (usable === 0) return '';
+  // swap16 mutates in place, so copy
+  const swapped = Buffer.from(buf.subarray(0, usable));
   swapped.swap16();
   return swapped.toString('utf16le');
 }
@@ -161,22 +165,11 @@ function decodeUTF32(buf: Buffer, littleEndian: boolean): string {
 }
 
 /**
- * Read a file as text, honoring BOM encodings (UTF‑8/16/32) and stripping the BOM.
- * Falls back to utf8 when no BOM is present.
+ * Decode a buffer that starts with a detected BOM: skips the BOM and decodes
+ * the remaining bytes according to the BOM's encoding.
  */
-export async function readFileWithEncoding(filePath: string): Promise<string> {
-  // Read the file once; detect BOM and decode from the single buffer.
-  const full = await fs.promises.readFile(filePath);
-  if (full.length === 0) return '';
-
-  const bom = detectBOM(full);
-  if (!bom) {
-    // No BOM → treat as UTF‑8
-    return full.toString('utf8');
-  }
-
-  // Strip BOM and decode per encoding
-  const content = full.subarray(bom.bomLength);
+function decodeBOMContent(buffer: Buffer, bom: BOMInfo): string {
+  const content = buffer.subarray(bom.bomLength);
   switch (bom.encoding) {
     case 'utf8':
       return content.toString('utf8');
@@ -192,6 +185,25 @@ export async function readFileWithEncoding(filePath: string): Promise<string> {
       // Defensive fallback; should be unreachable
       return content.toString('utf8');
   }
+}
+
+/**
+ * Read a file as text, honoring BOM encodings (UTF‑8/16/32) and stripping the BOM.
+ * Falls back to utf8 when no BOM is present.
+ */
+export async function readFileWithEncoding(filePath: string): Promise<string> {
+  // Read the file once; detect BOM and decode from the single buffer.
+  const full = await fs.promises.readFile(filePath);
+  if (full.length === 0) return '';
+
+  const bom = detectBOM(full);
+  if (!bom) {
+    // No BOM → treat as UTF‑8
+    return full.toString('utf8');
+  }
+
+  // Strip BOM and decode per encoding
+  return decodeBOMContent(full, bom);
 }
 
 /**
@@ -295,20 +307,32 @@ export function isWithinRoot(
   pathToCheck: string,
   rootDirectory: string,
 ): boolean {
-  const normalizedPathToCheck = canonicalizeMacosPath(
-    path.resolve(pathToCheck),
+  const isWindows = process.platform === 'win32';
+  const pathModule = isWindows ? path.win32 : path;
+
+  const resolvedPathToCheck = canonicalizeMacosPath(
+    pathModule.resolve(pathToCheck),
   );
-  const normalizedRootDirectory = canonicalizeMacosPath(
-    path.resolve(rootDirectory),
+  const resolvedRootDirectory = canonicalizeMacosPath(
+    pathModule.resolve(rootDirectory),
   );
+
+  // Windows (NTFS/Win32) treats paths case-insensitively, so normalize casing
+  // before prefix comparison while preserving case sensitivity on Linux/macOS.
+  const normalizedPathToCheck = isWindows
+    ? resolvedPathToCheck.toLowerCase()
+    : resolvedPathToCheck;
+  const normalizedRootDirectory = isWindows
+    ? resolvedRootDirectory.toLowerCase()
+    : resolvedRootDirectory;
 
   // Ensure the rootDirectory path ends with a separator for correct startsWith comparison,
   // unless it's the root path itself (e.g., '/' or 'C:\').
   const rootWithSeparator =
-    normalizedRootDirectory === path.sep ||
-    normalizedRootDirectory.endsWith(path.sep)
+    normalizedRootDirectory === pathModule.sep ||
+    normalizedRootDirectory.endsWith(pathModule.sep)
       ? normalizedRootDirectory
-      : normalizedRootDirectory + path.sep;
+      : normalizedRootDirectory + pathModule.sep;
 
   if (
     normalizedPathToCheck === normalizedRootDirectory ||
@@ -375,7 +399,7 @@ export async function isEmpty(filePath: string): Promise<boolean> {
 
       const bom = detectBOM(buffer);
       const content = bom
-        ? buffer.subarray(bom.bomLength).toString('utf8')
+        ? decodeBOMContent(buffer, bom)
         : buffer.toString('utf8');
 
       return content.trim().length === 0;
@@ -706,7 +730,7 @@ export function formatTruncatedToolOutput(
   outputFile: string,
   maxChars: number,
 ): string {
-  if (contentStr.length <= maxChars) return contentStr;
+  if (maxChars <= 0 || contentStr.length <= maxChars) return contentStr;
 
   const headChars = Math.floor(maxChars * 0.2);
   const tailChars = maxChars - headChars;
