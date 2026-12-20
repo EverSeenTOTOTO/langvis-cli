@@ -361,14 +361,14 @@ export class LangvisSession {
       return;
     }
     if (frame.type === 'loop_usage') {
+      // 上下文用量走 custom，不借上游的 usage 事件——那是"每次请求的 token"语义，借道会污染上游的统计
       this.emit({
         id: this.nextId(),
         streamId: frame.runId,
         timestamp: new Date().toISOString(),
-        type: 'usage',
-        model: 'langvis',
-        inputTokens: frame.used,
-        outputTokens: frame.total,
+        type: 'custom',
+        kind: 'loop_usage',
+        data: { used: frame.used, total: frame.total },
       });
     }
     if (frame.type === 'conversation_usage') {
@@ -754,6 +754,17 @@ export class LangvisSession {
             status: rpcStatusOf(ev.code),
             message: ev.error,
             fatal: true,
+          },
+        ];
+
+      case 'loop_usage':
+        return [
+          {
+            ...base,
+            id: id(),
+            type: 'custom',
+            kind: 'loop_usage',
+            data: { used: ev.used, total: ev.total },
           },
         ];
 

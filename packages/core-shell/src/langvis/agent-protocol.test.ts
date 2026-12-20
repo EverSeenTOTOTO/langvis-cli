@@ -167,6 +167,36 @@ describe('LangvisSession —— 帧翻译与续传', () => {
     });
   });
 
+  it('loop_usage → custom(loop_usage):上下文用量不再借上游的 usage 事件', async () => {
+    const { events, conn } = await connectedSetup();
+    conn.write(
+      frame({ type: 'loop_usage', runId: 'job_1', used: 42, total: 100 }),
+    );
+    conn.write(
+      frame({
+        type: 'run_events',
+        messageId: 'evt_1',
+        runId: 'job_1',
+        events: [
+          {
+            type: 'loop_usage',
+            used: 43,
+            total: 100,
+            runId: 'job_1',
+            at: 1,
+            seq: '7',
+          },
+        ],
+      }),
+    );
+    await flush();
+    expect(custom(events, 'loop_usage').map((e) => e.data)).toEqual([
+      { used: 42, total: 100 },
+      { used: 43, total: 100 },
+    ]);
+    expect(events.filter((e) => e.type === 'usage')).toEqual([]);
+  });
+
   it('run_events 推进游标;断线重连带 sinceJob/sinceSeq(最后一条已下发的 seq)', async () => {
     const { session, events, conn, backend } = await connectedSetup();
     conn.write(runEvents([{ type: 'start' }]));

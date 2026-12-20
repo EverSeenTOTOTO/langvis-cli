@@ -52,6 +52,10 @@ import { useStateAndRef } from './useStateAndRef.js';
 import { type MinimalTrackedToolCall } from './useTurnActivityMonitor.js';
 import { useKeypress } from './useKeypress.js';
 
+/** 桥接的 custom 负载是 unknown 到这里才认：数字才算数字。 */
+const asNumber = (value: unknown): number | undefined =>
+  typeof value === 'number' ? value : undefined;
+
 export interface UseAgentStreamOptions {
   agent?: AgentProtocol;
   config?: Config;
@@ -545,6 +549,14 @@ export const useAgentStream = ({
           }
           // 在途作业（挂流时已在跑/排队中，或排队消息轮到了）→ 进入 Responding；
           // 正文与工具由随后的 run_events 驱动
+          // 上下文用量（已用 / 窗口）走 custom，不再借上游的 usage 事件
+          if (event.kind === 'loop_usage') {
+            const loopUsed = asNumber(event.data?.['used']);
+            const loopTotal = asNumber(event.data?.['total']);
+            if (loopUsed !== undefined && loopTotal !== undefined) {
+              setLoopUsage({ used: loopUsed, total: loopTotal });
+            }
+          }
           if (event.kind === 'job') {
             const status = event.data?.['status'];
             if (status === 'pending' || status === 'running') {
@@ -599,10 +611,7 @@ export const useAgentStream = ({
           }
           break;
         case 'usage':
-          setLoopUsage({
-            used: event.inputTokens ?? 0,
-            total: event.outputTokens ?? 0,
-          });
+          // 桥接不再发上游的 usage 事件（上下文用量走 custom: loop_usage）；留着是 switch 的穷尽要求
           break;
         case 'initialize':
         case 'session_update':
