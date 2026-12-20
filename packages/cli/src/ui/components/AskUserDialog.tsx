@@ -682,10 +682,13 @@ const ChoiceQuestionView: React.FC<ChoiceQuestionViewProps> = ({
 
       // langvis：多选 space = 勾选/取消当前高亮项（checkbox 惯例）。
       // 上游把 space（charCode 32）当可打印字符触发了 type-to-jump，直接跳进 Other 输入框。
+      // All / Done 交给选择列表处理（上游 #29502：space 在这两项上确认）。
       if (
         question.multiSelect &&
         !isCustomOptionFocused &&
-        key.name === 'space'
+        key.name === 'space' &&
+        (highlightedItemRef.current?.type === 'option' ||
+          highlightedItemRef.current?.type === 'other')
       ) {
         const highlighted = highlightedItemRef.current;
         if (highlighted?.type === 'option') {
@@ -693,7 +696,7 @@ const ChoiceQuestionView: React.FC<ChoiceQuestionViewProps> = ({
             type: 'TOGGLE_INDEX',
             payload: { index: highlighted.index, multiSelect: true },
           });
-        } else if (highlighted?.type === 'other') {
+        } else {
           dispatch({
             type: 'TOGGLE_CUSTOM_SELECTED',
             payload: { multiSelect: true },
@@ -712,7 +715,12 @@ const ChoiceQuestionView: React.FC<ChoiceQuestionViewProps> = ({
         keyMatchers[Command.MOVE_RIGHT](key) ||
         keyMatchers[Command.RETURN](key) ||
         keyMatchers[Command.ESCAPE](key) ||
-        keyMatchers[Command.QUIT](key)
+        keyMatchers[Command.QUIT](key) ||
+        ((key.name === 'space' || key.sequence === ' ') &&
+          !key.ctrl &&
+          !key.alt &&
+          !key.shift &&
+          !key.cmd)
       ) {
         return false;
       }
@@ -942,6 +950,7 @@ const ChoiceQuestionView: React.FC<ChoiceQuestionViewProps> = ({
         onSelect={handleSelect}
         onHighlight={handleHighlight}
         focusKey={isCustomOptionFocused ? 'other' : undefined}
+        priority={!isCustomOptionFocused}
         maxItemsToShow={maxItemsToShow}
         showScrollArrows={true}
         renderItem={(item, context) => {

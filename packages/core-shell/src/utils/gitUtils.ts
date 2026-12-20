@@ -24,6 +24,7 @@ export function getSafeGitEnv(
 
   return {
     ...cleanedEnv,
+    GIT_TERMINAL_PROMPT: '0',
     ...(baseEnv['GIT_CONFIG_GLOBAL']
       ? { GIT_CONFIG_GLOBAL: baseEnv['GIT_CONFIG_GLOBAL'] }
       : {}),
