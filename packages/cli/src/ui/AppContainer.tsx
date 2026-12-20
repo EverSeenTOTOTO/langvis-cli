@@ -1163,6 +1163,20 @@ export const AppContainer = (props: AppContainerProps) => {
     setShowEscapePrompt(showPrompt);
   }, []);
 
+  // 全局按键处理要先知道有没有对话框开着（Esc 在对话框打开时不进入 constrain 模式）。
+  const dialogsVisible =
+    isFolderTrustDialogOpen ||
+    !!commandConfirmationRequest ||
+    !!permissionConfirmationRequest ||
+    !!customDialog ||
+    isThemeDialogOpen ||
+    isSettingsDialogOpen ||
+    isModelDialogOpen ||
+    isVoiceModelDialogOpen ||
+    isPermissionsDialogOpen ||
+    isEditorDialogOpen ||
+    isSessionBrowserOpen;
+
   const handleGlobalKeypress = useCallback(
     (key: Key): boolean => {
       // Debug log keystrokes if enabled
@@ -1254,9 +1268,11 @@ export const AppContainer = (props: AppContainerProps) => {
         }
       };
 
-      let enteringConstrainHeightMode = false;
-      if (!constrainHeight) {
-        enteringConstrainHeightMode = true;
+      if (
+        !constrainHeight &&
+        (keyMatchers[Command.SHOW_MORE_LINES](key) ||
+          (keyMatchers[Command.ESCAPE](key) && !dialogsVisible))
+      ) {
         setConstrainHeight(true);
         if (keyMatchers[Command.SHOW_MORE_LINES](key)) {
           toggleLastTurnTools();
@@ -1264,6 +1280,7 @@ export const AppContainer = (props: AppContainerProps) => {
         if (!isAlternateBuffer) {
           refreshStatic();
         }
+        return true;
       }
 
       if (keyMatchers[Command.SHOW_ERROR_DETAILS](key)) {
@@ -1280,10 +1297,7 @@ export const AppContainer = (props: AppContainerProps) => {
           return newValue;
         });
         return true;
-      } else if (
-        keyMatchers[Command.SHOW_MORE_LINES](key) &&
-        !enteringConstrainHeightMode
-      ) {
+      } else if (keyMatchers[Command.SHOW_MORE_LINES](key)) {
         setConstrainHeight(false);
         toggleLastTurnTools();
         refreshStatic();
@@ -1314,6 +1328,7 @@ export const AppContainer = (props: AppContainerProps) => {
       startRecording,
       stopRecording,
       mouseMode,
+      dialogsVisible,
     ],
   );
 
@@ -1425,19 +1440,6 @@ export const AppContainer = (props: AppContainerProps) => {
   }, [historyManager]);
 
   const nightly = props.version.includes('nightly');
-
-  const dialogsVisible =
-    isFolderTrustDialogOpen ||
-    !!commandConfirmationRequest ||
-    !!permissionConfirmationRequest ||
-    !!customDialog ||
-    isThemeDialogOpen ||
-    isSettingsDialogOpen ||
-    isModelDialogOpen ||
-    isVoiceModelDialogOpen ||
-    isPermissionsDialogOpen ||
-    isEditorDialogOpen ||
-    isSessionBrowserOpen;
 
   const hasPendingToolConfirmation = useMemo(
     () => isToolAwaitingConfirmation(pendingHistoryItems),

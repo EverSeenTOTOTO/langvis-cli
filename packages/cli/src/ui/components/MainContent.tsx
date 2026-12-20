@@ -5,6 +5,7 @@
  */
 
 import { Box, Static } from 'ink';
+import { CoreToolCallStatus } from '@google/gemini-cli-core';
 import { HistoryItemDisplay } from './HistoryItemDisplay.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useAppContext } from '../contexts/AppContext.js';
@@ -139,10 +140,59 @@ export const MainContent = () => {
     [historyItems, lastUserPromptIndex],
   );
 
-  const pendingItems = useMemo(
-    () => (
+  const pendingItems = useMemo(() => {
+    // langvis：本地工具确认队列已删，高度不再为它分区。
+    const hasConfirmationQueue = false;
+    const isVisiblePendingItem = (item: (typeof pendingHistoryItems)[number]) =>
+      item.type !== 'tool_group' ||
+      item.tools.some((t) => t.status !== CoreToolCallStatus.AwaitingApproval);
+    const visiblePendingCount =
+      pendingHistoryItems.filter(isVisiblePendingItem).length;
+    const shouldPartitionHeight =
+      !isAlternateBufferOrTerminalBuffer &&
+      hasConfirmationQueue &&
+      visiblePendingCount > 0;
+    const pendingCount = Math.max(1, visiblePendingCount);
+
+    const rawPendingBudget =
+      availableTerminalHeight !== undefined
+        ? shouldPartitionHeight
+          ? Math.floor(availableTerminalHeight * 0.4)
+          : availableTerminalHeight
+        : undefined;
+
+    // In alternate buffer mode, we bypass partitioning the height because the list is
+    // scrollable and virtualized, allowing each item to use the full budget.
+    // Otherwise, we distribute the height budget among pending items using the
+    // Largest Remainder Method so all available space is utilized without overflowing.
+    const basePendingItemHeight =
+      rawPendingBudget !== undefined
+        ? Math.floor(rawPendingBudget / pendingCount)
+        : undefined;
+    const pendingHeightRemainder =
+      rawPendingBudget !== undefined ? rawPendingBudget % pendingCount : 0;
+    const perPendingItemHeights =
+      rawPendingBudget !== undefined && basePendingItemHeight !== undefined
+        ? Array.from({ length: pendingCount }, (_, index) =>
+            isAlternateBufferOrTerminalBuffer
+              ? rawPendingBudget
+              : Math.max(
+                  basePendingItemHeight +
+                    (index < pendingHeightRemainder ? 1 : 0),
+                  1,
+                ),
+          )
+        : undefined;
+    let visiblePendingIndex = 0;
+
+    return (
       <Box flexDirection="column" key="pending-items-group">
         {pendingHistoryItems.map((item, i) => {
+          const isVisible = isVisiblePendingItem(item);
+          const itemHeightIndex = isVisible
+            ? visiblePendingIndex++
+            : Math.min(visiblePendingIndex, pendingCount - 1);
+          const perPendingItemHeight = perPendingItemHeights?.[itemHeightIndex];
           const prevType =
             i === 0
               ? uiState.history.at(-1)?.type
@@ -159,7 +209,7 @@ export const MainContent = () => {
             <HistoryItemDisplay
               key={`pending-${i}`}
               availableTerminalHeight={
-                uiState.constrainHeight ? availableTerminalHeight : undefined
+                uiState.constrainHeight ? perPendingItemHeight : undefined
               }
               terminalWidth={mainAreaWidth}
               item={{ ...item, id: -(i + 1) }}
@@ -172,15 +222,15 @@ export const MainContent = () => {
           );
         })}
       </Box>
-    ),
-    [
-      pendingHistoryItems,
-      uiState.constrainHeight,
-      availableTerminalHeight,
-      mainAreaWidth,
-      uiState.history,
-    ],
-  );
+    );
+  }, [
+    pendingHistoryItems,
+    isAlternateBufferOrTerminalBuffer,
+    uiState.constrainHeight,
+    availableTerminalHeight,
+    mainAreaWidth,
+    uiState.history,
+  ]);
 
   const virtualizedData = useMemo(
     () => [
