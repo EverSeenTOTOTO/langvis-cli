@@ -24,7 +24,6 @@ import { ToolRegistry } from '../tools/tool-registry.js';
 import { ResourceRegistry } from '../resources/resource-registry.js';
 import { AgentRegistry } from '../agents/registry.js';
 import { SkillManager } from '../skills/skillManager.js';
-import type { HookSystem } from '../hooks/hookSystem.js';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import { GitService } from '../services/gitService.js';
 import {
@@ -68,7 +67,6 @@ import type {
   FallbackModelHandler,
   ValidationHandler,
 } from '../fallback/types.js';
-import type { HookDefinition, HookEventName } from '../hooks/types.js';
 import type { AgentDefinition } from '../agents/types.js';
 import type { SkillDefinition } from '../skills/skillLoader.js';
 import type {
@@ -258,7 +256,6 @@ export interface GeminiCLIExtension {
   contextFiles: string[];
   excludeTools?: string[];
   id: string;
-  hooks?: { [K in HookEventName]?: HookDefinition[] };
   settings?: ExtensionSetting[];
   resolvedSettings?: ResolvedExtensionSetting[];
   skills?: SkillDefinition[];
@@ -466,13 +463,8 @@ export interface ConfigParameters {
   acceptRawOutputRisk?: boolean;
   dynamicModelConfiguration?: boolean;
   modelConfigServiceConfig?: ModelConfigServiceConfig;
-  enableHooks?: boolean;
-  enableHooksUI?: boolean;
   experiments?: Experiments;
   contextManagement?: Partial<ContextManagementConfig>;
-  hooks?: { [K in HookEventName]?: HookDefinition[] };
-  disabledHooks?: string[];
-  projectHooks?: { [K in HookEventName]?: HookDefinition[] };
   enableAgents?: boolean;
   enableEventDrivenScheduler?: boolean;
   skillsSupport?: boolean;
@@ -593,8 +585,6 @@ export class Config {
     | PolicyUpdateConfirmationRequest
     | undefined;
   private readonly directWebFetch: boolean;
-  private readonly enableHooks: boolean;
-  private readonly enableHooksUI: boolean;
   private readonly agentSessionNoninteractiveEnabled: boolean;
   private readonly agentSessionInteractiveEnabled: boolean;
   private readonly enableAgents: boolean;
@@ -618,7 +608,6 @@ export class Config {
   private readonly onModelChange: ((model: string) => void) | undefined;
 
   private initialized = false;
-  private hookSystem?: HookSystem;
   private agentRegistry?: AgentRegistry;
   private skillManager?: SkillManager;
   private _toolRegistry?: ToolRegistry;
@@ -748,8 +737,6 @@ export class Config {
     this.policyUpdateConfirmationRequest =
       params.policyUpdateConfirmationRequest;
     this.directWebFetch = params.directWebFetch ?? false;
-    this.enableHooks = params.enableHooks ?? false;
-    this.enableHooksUI = params.enableHooksUI ?? false;
     // 关键：langvis 走 AgentProtocol 路径，交互会话必须启用。
     this.agentSessionInteractiveEnabled = true;
     this.agentSessionNoninteractiveEnabled = false;
@@ -1791,14 +1778,6 @@ export class Config {
     return this.policyEngine;
   }
 
-  getEnableHooks(): boolean {
-    return this.enableHooks;
-  }
-
-  getEnableHooksUI(): boolean {
-    return this.enableHooksUI;
-  }
-
   getGemmaModelRouterEnabled(): boolean {
     return this.gemmaModelRouter.enabled ?? false;
   }
@@ -1832,24 +1811,6 @@ export class Config {
 
   async createToolRegistry(): Promise<ToolRegistry> {
     return this.toolRegistry;
-  }
-
-  getHookSystem(): HookSystem | undefined {
-    return this.hookSystem;
-  }
-
-  getHooks(): { [K in HookEventName]?: HookDefinition[] } | undefined {
-    return undefined;
-  }
-
-  getProjectHooks(): { [K in HookEventName]?: HookDefinition[] } | undefined {
-    return undefined;
-  }
-
-  updateDisabledHooks(_disabledHooks: string[]): void {}
-
-  getDisabledHooks(): string[] {
-    return [];
   }
 
   getExperiments(): Experiments | undefined {

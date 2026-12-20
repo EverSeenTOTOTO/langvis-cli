@@ -36,8 +36,6 @@ import {
   isGeminiWorktree,
   getSafeGitEnv,
   type WorktreeSettings,
-  type HookDefinition,
-  type HookEventName,
   type OutputFormat,
 } from '@google/gemini-cli-core';
 import {
@@ -550,9 +548,6 @@ export function isDebugMode(argv: CliArgs): boolean {
 
 export interface LoadCliConfigOptions {
   cwd?: string;
-  projectHooks?: { [K in HookEventName]?: HookDefinition[] } & {
-    disabled?: string[];
-  };
   worktreeSettings?: WorktreeSettings;
   skipExtensions?: boolean;
 }
@@ -563,11 +558,8 @@ export async function loadCliConfig(
   argv: CliArgs,
   options: LoadCliConfigOptions = {},
 ): Promise<Config> {
-  const {
-    cwd = process.cwd(),
-    projectHooks,
-    skipExtensions: _skipExtensions = false,
-  } = options;
+  const { cwd = process.cwd(), skipExtensions: _skipExtensions = false } =
+    options;
   const debugMode = isDebugMode(argv);
 
   const worktreeSettings =
@@ -957,12 +949,6 @@ export async function loadCliConfig(
       ...settings.modelConfigs,
       modelDefinitions: getLangvisModelDefinitions(),
     },
-    // TODO: loading of hooks based on workspace trust
-    enableHooks: settings.hooksConfig.enabled,
-    enableHooksUI: settings.hooksConfig.enabled,
-    hooks: settings.hooks || {},
-    disabledHooks: settings.hooksConfig?.disabled || [],
-    projectHooks: projectHooks || {},
     onModelChange: (model: string) => saveModelChange(loadSettings(cwd), model),
     onReload: async () => {
       const refreshedSettings = loadSettings(cwd);

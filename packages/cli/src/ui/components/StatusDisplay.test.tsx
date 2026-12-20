@@ -47,7 +47,6 @@ const createMockUIState = (overrides: UIStateOverrides = {}): UIState =>
     showEscapePrompt: false,
     shortcutsHelpVisible: false,
     queueErrorMessage: null,
-    activeHooks: [],
     ideContextState: null,
     geminiMdFileCount: 0,
     contextFileNames: [],
@@ -114,34 +113,6 @@ describe('StatusDisplay', () => {
   it('renders system md indicator if env var is set', async () => {
     vi.stubEnv('GEMINI_SYSTEM_MD', 'true');
     const { lastFrame, unmount } = await renderStatusDisplay();
-    expect(lastFrame()).toMatchSnapshot();
-    unmount();
-  });
-
-  it('renders HookStatusDisplay when hooks are active', async () => {
-    const uiState = createMockUIState({
-      activeHooks: [{ name: 'hook', eventName: 'event' }],
-    });
-    const { lastFrame, unmount } = await renderStatusDisplay(
-      { hideContextSummary: false },
-      uiState,
-    );
-    expect(lastFrame()).toMatchSnapshot();
-    unmount();
-  });
-
-  it('does NOT render HookStatusDisplay if notifications are disabled in settings', async () => {
-    const uiState = createMockUIState({
-      activeHooks: [{ name: 'hook', eventName: 'event' }],
-    });
-    const settings = createMockSettings({
-      hooksConfig: { notifications: false },
-    });
-    const { lastFrame, unmount } = await renderStatusDisplay(
-      { hideContextSummary: false },
-      uiState,
-      settings,
-    );
     expect(lastFrame()).toMatchSnapshot();
     unmount();
   });

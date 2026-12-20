@@ -6,12 +6,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { main } from './gemini.js';
-import {
-  debugLogger,
-  SessionEndReason,
-  type Config,
-  type HookSystem,
-} from '@google/gemini-cli-core';
+import { debugLogger, type Config } from '@google/gemini-cli-core';
 
 vi.mock('@google/gemini-cli-core', async (importOriginal) => {
   const actual =
@@ -230,8 +225,6 @@ describe('gemini.tsx main function cleanup', () => {
       getPolicyEngine: vi.fn(),
       getSessionId: vi.fn().mockReturnValue('test-session-id'),
       getMessageBus: () => ({ subscribe: vi.fn() }),
-      getEnableHooks: vi.fn(() => false),
-      getHookSystem: () => undefined,
       initialize: vi.fn(),
       storage: { initialize: vi.fn().mockResolvedValue(undefined) },
       getContentGeneratorConfig: vi.fn(),
@@ -268,42 +261,6 @@ describe('gemini.tsx main function cleanup', () => {
     expect(debugLoggerErrorSpy).toHaveBeenCalledWith(
       'Failed to cleanup expired sessions:',
       expect.objectContaining({ message: 'Cleanup failed' }),
-    );
-  });
-
-  it('should register SessionEnd hook exactly once in non-interactive mode', async () => {
-    const { loadCliConfig, parseArguments } = await import(
-      './config/config.js'
-    );
-    const { registerCleanup } = await import('./utils/cleanup.js');
-
-    const mockHookSystem = {
-      fireSessionEndEvent: vi.fn().mockResolvedValue(undefined),
-      fireSessionStartEvent: vi.fn().mockResolvedValue(undefined),
-    } as unknown as HookSystem;
-
-    vi.mocked(parseArguments).mockResolvedValue({
-      promptInteractive: false,
-    } as unknown as Awaited<ReturnType<typeof parseArguments>>);
-
-    vi.mocked(loadCliConfig).mockResolvedValue(
-      buildMockConfig({
-        getHookSystem: vi.fn(() => mockHookSystem),
-        getSessionId: vi.fn().mockReturnValue('test-session-id'),
-      }),
-    );
-
-    vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-
-    await main();
-
-    const registeredCallbacks = vi
-      .mocked(registerCleanup)
-      .mock.calls.map(([fn]) => fn);
-    for (const fn of registeredCallbacks) await fn();
-    expect(mockHookSystem.fireSessionEndEvent).toHaveBeenCalledTimes(1);
-    expect(mockHookSystem.fireSessionEndEvent).toHaveBeenCalledWith(
-      SessionEndReason.Exit,
     );
   });
 

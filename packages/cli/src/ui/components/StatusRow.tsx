@@ -7,16 +7,11 @@
 import type React from 'react';
 import { useCallback, useRef, useState, useEffect } from 'react';
 import { Box, Text, ResizeObserver, type DOMElement } from 'ink';
-import {
-  isUserVisibleHook,
-  type ThoughtSummary,
-} from '@google/gemini-cli-core';
+import { type ThoughtSummary } from '@google/gemini-cli-core';
 import stripAnsi from 'strip-ansi';
-import { type ActiveHook } from '../types.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { theme } from '../semantic-colors.js';
-import { GENERIC_WORKING_LABEL } from '../textConstants.js';
 import { INTERACTIVE_SHELL_WAITING_PHRASE } from '../hooks/usePhraseCycler.js';
 import { LoadingIndicator } from './LoadingIndicator.js';
 import { StatusDisplay } from './StatusDisplay.js';
@@ -60,7 +55,6 @@ export const StatusNode: React.FC<{
   thought: ThoughtSummary | null;
   elapsedTime: number;
   currentWittyPhrase: string | undefined;
-  activeHooks: ActiveHook[];
   showLoadingIndicator: boolean;
   errorVerbosity: 'low' | 'full' | undefined;
   onResize?: (width: number) => void;
@@ -70,7 +64,6 @@ export const StatusNode: React.FC<{
   thought,
   elapsedTime,
   currentWittyPhrase,
-  activeHooks,
   showLoadingIndicator,
   errorVerbosity,
   onResize,
@@ -105,36 +98,15 @@ export const StatusNode: React.FC<{
     [onResize],
   );
 
-  if (activeHooks.length === 0 && !showLoadingIndicator) return null;
+  if (!showLoadingIndicator) return null;
 
-  let currentLoadingPhrase: string | undefined = undefined;
+  const currentLoadingPhrase: string | undefined = undefined;
   let currentThought: ThoughtSummary | null = null;
 
-  if (activeHooks.length > 0) {
-    const userVisibleHooks = activeHooks.filter((h) =>
-      isUserVisibleHook(h.source),
-    );
-
-    if (userVisibleHooks.length > 0) {
-      const label =
-        userVisibleHooks.length > 1 ? 'Executing Hooks' : 'Executing Hook';
-      const displayNames = userVisibleHooks.map((h) => {
-        let name = stripAnsi(h.name);
-        if (h.index && h.total && h.total > 1) {
-          name += ` (${h.index}/${h.total})`;
-        }
-        return name;
-      });
-      currentLoadingPhrase = `${label}: ${displayNames.join(', ')}`;
-    } else {
-      currentLoadingPhrase = GENERIC_WORKING_LABEL;
-    }
-  } else {
-    // Sanitize thought subject to prevent terminal injection
-    currentThought = thought
-      ? { ...thought, subject: stripAnsi(thought.subject) }
-      : null;
-  }
+  // Sanitize thought subject to prevent terminal injection
+  currentThought = thought
+    ? { ...thought, subject: stripAnsi(thought.subject) }
+    : null;
 
   return (
     <Box ref={onRefChange}>
@@ -244,8 +216,7 @@ export const StatusRow: React.FC<StatusRowProps> = ({
     !hasPendingActionRequired && tipContentStr && !willCollideTip && !isNarrow,
   );
 
-  const showRow1Minimal =
-    showLoadingIndicator || uiState.activeHooks.length > 0 || showTipLine;
+  const showRow1Minimal = showLoadingIndicator || showTipLine;
   const showRow2Minimal =
     (Boolean(modeContentObj) && !hideUiDetailsForSuggestions) ||
     showMinimalContext;
@@ -264,7 +235,6 @@ export const StatusRow: React.FC<StatusRowProps> = ({
       thought={uiState.thought}
       elapsedTime={uiState.elapsedTime}
       currentWittyPhrase={uiState.currentWittyPhrase}
-      activeHooks={uiState.activeHooks}
       showLoadingIndicator={showLoadingIndicator}
       errorVerbosity={
         settings.merged.ui.errorVerbosity as 'low' | 'full' | undefined

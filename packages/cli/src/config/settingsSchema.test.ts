@@ -424,27 +424,6 @@ describe('SettingsSchema', () => {
       );
     });
 
-    it('should have hooksConfig.notifications setting in schema', () => {
-      const setting = getSettingsSchema().hooksConfig?.properties.notifications;
-      expect(setting).toBeDefined();
-      expect(setting.type).toBe('boolean');
-      expect(setting.category).toBe('Advanced');
-      expect(setting.default).toBe(true);
-      expect(setting.showInDialog).toBe(false);
-    });
-
-    it('should have name and description in hook definitions', () => {
-      const hookDef = SETTINGS_SCHEMA_DEFINITIONS['HookDefinitionArray'];
-      expect(hookDef).toBeDefined();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const hookItemProperties = (hookDef as any).items.properties.hooks.items
-        .properties;
-      expect(hookItemProperties.name).toBeDefined();
-      expect(hookItemProperties.name.type).toBe('string');
-      expect(hookItemProperties.description).toBeDefined();
-      expect(hookItemProperties.description.type).toBe('string');
-    });
-
     it('should have adk setting in schema', () => {
       const adk = getSettingsSchema().experimental.properties.adk;
       expect(adk).toBeDefined();

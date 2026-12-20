@@ -54,8 +54,7 @@ export const useComposerStatus = () => {
 
   const modeContentObj = useMemo(() => {
     const hideMinimalModeHintWhileBusy =
-      !uiState.cleanUiDetailsVisible &&
-      (showLoadingIndicator || uiState.activeHooks.length > 0);
+      !uiState.cleanUiDetailsVisible && showLoadingIndicator;
 
     if (hideMinimalModeHintWhileBusy) return null;
 
@@ -73,7 +72,6 @@ export const useComposerStatus = () => {
   }, [
     uiState.cleanUiDetailsVisible,
     showLoadingIndicator,
-    uiState.activeHooks.length,
     showApprovalModeIndicator,
   ]);
 

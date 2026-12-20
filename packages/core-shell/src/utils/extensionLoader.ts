@@ -125,7 +125,6 @@ export abstract class ExtensionLoader {
       // cache, we want to only do it once.
       await this.config.getMemoryContextManager()?.refresh();
       this.config.getGeminiClient()?.updateSystemInstruction();
-      await this.config.getHookSystem()?.initialize();
       await this.config.getAgentRegistry().reload();
       await this.config.reloadSkills();
     }

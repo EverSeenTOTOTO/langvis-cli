@@ -12,7 +12,6 @@ import type {
   LoopDetectionConfirmationRequest,
   HistoryItemWithoutId,
   StreamingState,
-  ActiveHook,
   PermissionConfirmationRequest,
 } from '../types.js';
 import type { CommandContext, SlashCommand } from '../commands/types.js';
@@ -87,7 +86,6 @@ export interface UIState {
   currentTip: string | undefined;
   currentWittyPhrase: string | undefined;
   historyRemountKey: number;
-  activeHooks: ActiveHook[];
   messageQueue: string[];
   queueErrorMessage: string | null;
   showApprovalModeIndicator: ApprovalMode;

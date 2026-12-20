@@ -90,46 +90,6 @@ export interface MemoryChangedPayload {
 }
 
 /**
- * Base payload for hook-related events.
- */
-export interface HookPayload {
-  hookName: string;
-  eventName: string;
-}
-
-/**
- * Payload for the 'hook-start' event.
- */
-export interface HookStartPayload extends HookPayload {
-  /**
-   * The source of the hook configuration.
-   */
-  source?: string;
-  /**
-   * The 1-based index of the current hook in the execution sequence.
-   */
-  hookIndex?: number;
-  /**
-   * The total number of hooks in the current execution sequence.
-   */
-  totalHooks?: number;
-}
-
-/**
- * Payload for the 'hook-end' event.
- */
-export interface HookEndPayload extends HookPayload {
-  success: boolean;
-}
-
-/**
- * Payload for the 'hook-system-message' event.
- */
-export interface HookSystemMessagePayload extends HookPayload {
-  message: string;
-}
-
-/**
  * Payload for the 'retry-attempt' event.
  */
 export interface RetryAttemptPayload {
@@ -174,9 +134,6 @@ export enum CoreEvent {
   MemoryChanged = 'memory-changed',
   ExternalEditorClosed = 'external-editor-closed',
   SettingsChanged = 'settings-changed',
-  HookStart = 'hook-start',
-  HookEnd = 'hook-end',
-  HookSystemMessage = 'hook-system-message',
   AgentsRefreshed = 'agents-refreshed',
   RetryAttempt = 'retry-attempt',
   AgentsDiscovered = 'agents-discovered',
@@ -203,9 +160,6 @@ export interface CoreEvents extends ExtensionEvents {
   [CoreEvent.MemoryChanged]: [MemoryChangedPayload];
   [CoreEvent.ExternalEditorClosed]: never[];
   [CoreEvent.SettingsChanged]: never[];
-  [CoreEvent.HookStart]: [HookStartPayload];
-  [CoreEvent.HookEnd]: [HookEndPayload];
-  [CoreEvent.HookSystemMessage]: [HookSystemMessagePayload];
   [CoreEvent.AgentsRefreshed]: never[];
   [CoreEvent.RetryAttempt]: [RetryAttemptPayload];
   [CoreEvent.AgentsDiscovered]: [AgentsDiscoveredPayload];
@@ -317,27 +271,6 @@ export class CoreEventEmitter extends EventEmitter<CoreEvents> {
    */
   emitSettingsChanged(): void {
     this.emit(CoreEvent.SettingsChanged);
-  }
-
-  /**
-   * Notifies subscribers that a hook execution has started.
-   */
-  emitHookStart(payload: HookStartPayload): void {
-    this.emit(CoreEvent.HookStart, payload);
-  }
-
-  /**
-   * Notifies subscribers that a hook execution has ended.
-   */
-  emitHookEnd(payload: HookEndPayload): void {
-    this.emit(CoreEvent.HookEnd, payload);
-  }
-
-  /**
-   * Notifies subscribers that a hook has provided a system message.
-   */
-  emitHookSystemMessage(payload: HookSystemMessagePayload): void {
-    this.emit(CoreEvent.HookSystemMessage, payload);
   }
 
   /**

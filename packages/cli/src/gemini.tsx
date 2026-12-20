@@ -431,9 +431,7 @@ export async function main() {
 
   {
     const loadConfigHandle = startupProfiler.start('load_cli_config');
-    config = await loadCliConfig(settings.merged, sessionId, argv, {
-      projectHooks: settings.workspace.settings.hooks,
-    });
+    config = await loadCliConfig(settings.merged, sessionId, argv);
     loadConfigHandle?.end();
 
     // Initialize storage immediately after loading config to ensure that

@@ -47,14 +47,9 @@ describe('clearCommand', () => {
       services: {
         agentContext: {
           config: {
-            getEnableHooks: vi.fn().mockReturnValue(false),
             resetNewSessionState: vi.fn(),
             setSessionId: vi.fn(),
             getMessageBus: vi.fn().mockReturnValue(undefined),
-            getHookSystem: vi.fn().mockReturnValue({
-              fireSessionEndEvent: vi.fn().mockResolvedValue(undefined),
-              fireSessionStartEvent: vi.fn().mockResolvedValue(undefined),
-            }),
             injectionService: {
               clear: mockHintClear,
             },

@@ -26,7 +26,6 @@ import type {
   StartSessionEvent,
   ToolOutputMaskingEvent,
   UserPromptEvent,
-  HookCallEvent,
   StartupStatsEvent,
 } from './types.js';
 
@@ -150,8 +149,6 @@ export async function logExtensionDisable(
   _config: Config,
   _event: ExtensionDisableEvent,
 ): Promise<void> {}
-
-export function logHookCall(_config: Config, _event: HookCallEvent): void {}
 
 export function logStartupStats(
   _config: Config,

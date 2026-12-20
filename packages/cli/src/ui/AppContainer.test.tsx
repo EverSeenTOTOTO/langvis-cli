@@ -187,7 +187,6 @@ vi.mock('./components/shared/text-buffer.js');
 vi.mock('./hooks/useLogger.js');
 vi.mock('./hooks/useInputHistoryStore.js');
 vi.mock('./hooks/atCommandProcessor.js');
-vi.mock('./hooks/useHookDisplayState.js');
 vi.mock('./hooks/useBanner.js', () => ({
   useBanner: vi.fn((bannerData) => ({
     bannerText: (
@@ -214,7 +213,6 @@ vi.mock('./hooks/useTerminalTheme.js', () => ({
   useTerminalTheme: vi.fn(),
 }));
 
-import { useHookDisplayState } from './hooks/useHookDisplayState.js';
 import { useTerminalTheme } from './hooks/useTerminalTheme.js';
 import { useShellInactivityStatus } from './hooks/useShellInactivityStatus.js';
 import { useFocus } from './hooks/useFocus.js';
@@ -323,7 +321,6 @@ describe('AppContainer State Management', () => {
   const mockedUseLoadingIndicator = useLoadingIndicator as Mock;
   const mockedUseSuspend = useSuspend as Mock;
   const mockedUseInputHistoryStore = useInputHistoryStore as Mock;
-  const mockedUseHookDisplayState = useHookDisplayState as Mock;
   const mockedUseTerminalTheme = useTerminalTheme as Mock;
   const mockedUseShellInactivityStatus = useShellInactivityStatus as Mock;
   const mockedUseFocusState = useFocus as Mock;
@@ -445,7 +442,6 @@ describe('AppContainer State Management', () => {
     mockedUseSuspend.mockReturnValue({
       handleSuspend: vi.fn(),
     });
-    mockedUseHookDisplayState.mockReturnValue([]);
     mockedUseTerminalTheme.mockReturnValue(undefined);
     mockedUseShellInactivityStatus.mockReturnValue({
       shouldShowFocusHint: false,
@@ -1261,42 +1257,6 @@ describe('AppContainer State Management', () => {
 
       // Should not call resumeChat when client is not initialized
       expect(mockResumeChat).not.toHaveBeenCalled();
-      unmount();
-    });
-  });
-
-  describe('SessionStart Hook Rendering', () => {
-    it('does not render systemMessage directly (avoids duplicate with HookSystemMessage event)', async () => {
-      const mockAddItem = vi.fn();
-      mockedUseHistory.mockReturnValue({
-        history: [],
-        addItem: mockAddItem,
-        updateItem: vi.fn(),
-        clearItems: vi.fn(),
-        loadHistory: vi.fn(),
-      });
-
-      const fireSessionStartEvent = vi.fn().mockResolvedValue({
-        systemMessage: 'Hello from SessionStart hook',
-        getAdditionalContext: vi.fn(() => undefined),
-      });
-      vi.spyOn(mockConfig, 'getHookSystem').mockReturnValue({
-        fireSessionEndEvent: vi.fn().mockResolvedValue(undefined),
-        fireSessionStartEvent,
-      } as unknown as ReturnType<Config['getHookSystem']>);
-
-      const { unmount } = await act(async () => renderAppContainer());
-      await waitFor(() => expect(fireSessionStartEvent).toHaveBeenCalled());
-
-      // The direct-render path (the bug) would call addItem with the
-      // systemMessage text and no `source` field. The HookSystemMessage
-      // event-listener path (the correct one) always sets `source`.
-      const directRenderCall = mockAddItem.mock.calls.find(
-        ([item]) =>
-          item?.text === 'Hello from SessionStart hook' && !item?.source,
-      );
-      expect(directRenderCall).toBeUndefined();
-
       unmount();
     });
   });
@@ -2890,21 +2850,6 @@ describe('AppContainer State Management', () => {
       await waitFor(() => {
         expect(capturedUIState.currentModel).toBe('new-model');
       });
-      unmount!();
-    });
-
-    it('provides activeHooks from useHookDisplayState', async () => {
-      const mockHooks = [{ name: 'hook1', eventName: 'event1' }];
-      mockedUseHookDisplayState.mockReturnValue(mockHooks);
-
-      let unmount: () => void;
-      await act(async () => {
-        const result = await renderAppContainer();
-        unmount = result.unmount;
-      });
-      await waitFor(() => expect(capturedUIState).toBeTruthy());
-
-      expect(capturedUIState.activeHooks).toEqual(mockHooks);
       unmount!();
     });
   });

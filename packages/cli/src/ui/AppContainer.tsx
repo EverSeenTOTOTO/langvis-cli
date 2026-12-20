@@ -35,7 +35,6 @@ import {
   type PermissionConfirmationRequest,
   MessageType,
   StreamingState,
-  type HistoryItemInfo,
 } from './types.js';
 import { checkPermissions } from './hooks/atCommandProcessor.js';
 import { ToolActionsProvider } from './contexts/ToolActionsContext.js';
@@ -45,7 +44,6 @@ import {
   type StartupWarning,
   type Config,
   type UserFeedbackPayload,
-  type HookSystemMessagePayload,
   type AgentDefinition,
   getErrorMessage,
   getAllGeminiMdFilenames,
@@ -64,8 +62,6 @@ import {
   disableLineWrapping,
   shouldEnterAlternateScreen,
   startupProfiler,
-  SessionStartSource,
-  SessionEndReason,
   generateSummary,
   type AgentsDiscoveredPayload,
   buildUserSteeringHintPrompt,
@@ -133,7 +129,6 @@ import { useSettings } from './contexts/SettingsContext.js';
 import { terminalCapabilityManager } from './utils/terminalCapabilityManager.js';
 import { useInputHistoryStore } from './hooks/useInputHistoryStore.js';
 import { useBanner } from './hooks/useBanner.js';
-import { useHookDisplayState } from './hooks/useHookDisplayState.js';
 import { useBackgroundTaskManager } from './hooks/useBackgroundTaskManager.js';
 import {
   WARNING_PROMPT_DURATION_MS,
@@ -289,7 +284,6 @@ export const AppContainer = (props: AppContainerProps) => {
     useState<boolean>(false);
   const [historyRemountKey, setHistoryRemountKey] = useState(0);
   const [settingsNonce, setSettingsNonce] = useState(0);
-  const activeHooks = useHookDisplayState();
   const [isTrustedFolder, setIsTrustedFolder] = useState<boolean | undefined>(
     () => isWorkspaceTrusted(settings.merged).isTrusted,
   );
@@ -431,26 +425,6 @@ export const AppContainer = (props: AppContainerProps) => {
 
       startAutoMemoryIfEnabled(config);
 
-      const sessionStartSource = resumedSessionData
-        ? SessionStartSource.Resume
-        : SessionStartSource.Startup;
-      const result = await config
-        .getHookSystem()
-        ?.fireSessionStartEvent(sessionStartSource);
-
-      if (result) {
-        const additionalContext = result.getAdditionalContext();
-        const geminiClient = config.getGeminiClient();
-        if (additionalContext && geminiClient) {
-          await geminiClient.addHistory({
-            role: 'user',
-            parts: [
-              { text: `<hook_context>${additionalContext}</hook_context>` },
-            ],
-          });
-        }
-      }
-
       // Fire-and-forget: generate summary for previous session in background
       generateSummary(config).catch((e) => {
         debugLogger.warn('Background summary generation failed:', e);
@@ -466,9 +440,6 @@ export const AppContainer = (props: AppContainerProps) => {
           ShellExecutionService.kill(pid),
         ),
       );
-
-      // Fire SessionEnd hook on cleanup (only if hooks are enabled)
-      await config?.getHookSystem()?.fireSessionEndEvent(SessionEndReason.Exit);
     };
     registerCleanup(cleanupFn);
 
@@ -1781,19 +1752,7 @@ export const AppContainer = (props: AppContainerProps) => {
       }
     };
 
-    const handleHookSystemMessage = (payload: HookSystemMessagePayload) => {
-      historyManager.addItem(
-        {
-          type: MessageType.INFO,
-          text: payload.message,
-          source: payload.hookName,
-        } as HistoryItemInfo,
-        Date.now(),
-      );
-    };
-
     coreEvents.on(CoreEvent.UserFeedback, handleUserFeedback);
-    coreEvents.on(CoreEvent.HookSystemMessage, handleHookSystemMessage);
 
     // Flush any messages that happened during startup before this component
     // mounted.
@@ -1801,7 +1760,6 @@ export const AppContainer = (props: AppContainerProps) => {
 
     return () => {
       coreEvents.off(CoreEvent.UserFeedback, handleUserFeedback);
-      coreEvents.off(CoreEvent.HookSystemMessage, handleHookSystemMessage);
     };
   }, [historyManager]);
 
@@ -1852,18 +1810,7 @@ export const AppContainer = (props: AppContainerProps) => {
     !hasPendingActionRequired;
 
   let estimatedStatusLength = 0;
-  if (activeHooks.length > 0 && settings.merged.hooksConfig.notifications) {
-    const hookLabel =
-      activeHooks.length > 1 ? 'Executing Hooks' : 'Executing Hook';
-    const hookNames = activeHooks
-      .map(
-        (h) =>
-          h.name +
-          (h.index && h.total && h.total > 1 ? ` (${h.index}/${h.total})` : ''),
-      )
-      .join(', ');
-    estimatedStatusLength = hookLabel.length + hookNames.length + 10;
-  } else if (showLoadingIndicator) {
+  if (showLoadingIndicator) {
     const thoughtText = thought?.subject || 'Waiting for model...';
     estimatedStatusLength = thoughtText.length + 25;
   } else if (hasPendingActionRequired) {
@@ -2103,7 +2050,6 @@ export const AppContainer = (props: AppContainerProps) => {
       currentTip,
       currentWittyPhrase,
       historyRemountKey,
-      activeHooks,
       messageQueue,
       queueErrorMessage,
       showApprovalModeIndicator,
@@ -2205,7 +2151,6 @@ export const AppContainer = (props: AppContainerProps) => {
       currentTip,
       currentWittyPhrase,
       historyRemountKey,
-      activeHooks,
       messageQueue,
       queueErrorMessage,
       showApprovalModeIndicator,

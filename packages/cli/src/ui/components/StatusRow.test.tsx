@@ -28,7 +28,6 @@ describe('<StatusRow />', () => {
     thought: null,
     elapsedTime: 0,
     currentWittyPhrase: undefined,
-    activeHooks: [],
     sessionStats: { lastPromptTokenCount: 0 } as unknown as SessionStatsState,
     shortcutsHelpVisible: false,
     contextFileNames: [],
