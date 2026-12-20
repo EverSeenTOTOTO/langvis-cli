@@ -23,7 +23,6 @@ import {
 import {
   coreEvents,
   convertSessionToClientHistory,
-  uiTelemetryService,
 } from '@google/gemini-cli-core';
 
 // Mock modules
@@ -113,7 +112,6 @@ describe('useSessionBrowser', () => {
     expect(mockConfig.setSessionId).toHaveBeenCalledWith(
       'existing-session-456',
     );
-    expect(uiTelemetryService.hydrate).toHaveBeenCalledWith(mockConversation);
     expect(result.current.isSessionBrowserOpen).toBe(false);
     expect(mockOnLoadHistory).toHaveBeenCalled();
   });

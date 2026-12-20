@@ -12,7 +12,6 @@ import { DialogManager } from '../components/DialogManager.js';
 import { Composer } from '../components/Composer.js';
 import { ExitWarning } from '../components/ExitWarning.js';
 import { useUIState } from '../contexts/UIStateContext.js';
-import { useFlickerDetector } from '../hooks/useFlickerDetector.js';
 import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
 import { CopyModeWarning } from '../components/CopyModeWarning.js';
 import { useInputState } from '../contexts/InputContext.js';
@@ -22,8 +21,7 @@ export const DefaultAppLayout: React.FC = () => {
   const { copyModeEnabled } = useInputState();
   const isAlternateBuffer = useAlternateBuffer();
 
-  const { rootUiRef, terminalHeight } = uiState;
-  useFlickerDetector(rootUiRef, terminalHeight);
+  const { terminalHeight } = uiState;
   // If in alternate buffer mode, need to leave room to draw the scrollbar on
   // the right side of the terminal.
   return (

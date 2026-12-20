@@ -549,8 +549,6 @@ const mockUIActions: UIActions = {
   closeModelDialog: vi.fn(),
   openVoiceModelDialog: vi.fn(),
   closeVoiceModelDialog: vi.fn(),
-  openAgentConfigDialog: vi.fn(),
-  closeAgentConfigDialog: vi.fn(),
   openPermissionsDialog: vi.fn(),
   openSessionBrowser: vi.fn(),
   closeSessionBrowser: vi.fn(),
@@ -579,7 +577,6 @@ const mockUIActions: UIActions = {
   onHintClear: vi.fn(),
   onHintSubmit: vi.fn(),
   handleRestart: vi.fn(),
-  handleNewAgentsSelect: vi.fn(),
   getPreferredEditor: vi.fn(),
   setVoiceModeEnabled: vi.fn(),
 };

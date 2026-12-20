@@ -14,7 +14,6 @@ import type {
   GitService,
   Logger,
   CommandActionReturn,
-  AgentDefinition,
   AgentLoopContext,
 } from '@google/gemini-cli-core';
 import type { LoadedSettings } from '../../config/settings.js';
@@ -72,11 +71,6 @@ export interface CommandContext {
     toggleDebugProfiler: () => void;
     toggleVimEnabled: () => Promise<boolean>;
     reloadCommands: () => void;
-    openAgentConfigDialog: (
-      name: string,
-      displayName: string,
-      definition: AgentDefinition,
-    ) => void;
     /**
      * Sets a confirmation request to be displayed to the user.
      *
@@ -119,7 +113,6 @@ export interface OpenDialogActionReturn {
     | 'sessionBrowser'
     | 'model'
     | 'voice-model'
-    | 'agentConfig'
     | 'permissions';
 }
 
@@ -165,7 +158,6 @@ export enum CommandKind {
   USER_FILE = 'user-file',
   WORKSPACE_FILE = 'workspace-file',
   MCP_PROMPT = 'mcp-prompt',
-  AGENT = 'agent',
   SKILL = 'skill',
 }
 

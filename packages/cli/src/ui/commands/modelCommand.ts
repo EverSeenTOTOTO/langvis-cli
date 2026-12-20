@@ -4,10 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
-  ModelSlashCommandEvent,
-  logModelSlashCommand,
-} from '@google/gemini-cli-core';
+import {} from '@google/gemini-cli-core';
 import {
   type CommandContext,
   CommandKind,
@@ -42,8 +39,6 @@ const setModelCommand: SlashCommand = {
       });
       try {
         await config.setModel(modelName, !persist);
-        const event = new ModelSlashCommandEvent(modelName);
-        logModelSlashCommand(config, event);
         context.ui.addItem({
           type: MessageType.INFO,
           text: `Model set to ${modelName}${persist ? ' (persisted)' : ''}`,

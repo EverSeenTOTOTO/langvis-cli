@@ -11,14 +11,10 @@ import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 import type {
   Config,
   ToolCallConfirmationDetails,
-  AgentDefinition,
 } from '@google/gemini-cli-core';
 import {
   GitService,
   Logger,
-  logSlashCommand,
-  makeSlashCommandEvent,
-  SlashCommandStatus,
   ToolConfirmationOutcome,
   Storage,
   CoreToolCallStatus,
@@ -47,11 +43,6 @@ interface SlashCommandProcessorActions {
   openSessionBrowser: () => void;
   openModelDialog: () => void;
   openVoiceModelDialog: () => void;
-  openAgentConfigDialog: (
-    name: string,
-    displayName: string,
-    definition: AgentDefinition,
-  ) => void;
   openPermissionsDialog: (props?: { targetDirectory?: string }) => void;
   quit: (messages: HistoryItem[]) => void;
   setDebugMessage: (message: string) => void;
@@ -208,7 +199,6 @@ export const useSlashCommandProcessor = (
         toggleDebugProfiler: actions.toggleDebugProfiler,
         toggleVimEnabled,
         reloadCommands,
-        openAgentConfigDialog: actions.openAgentConfigDialog,
         setConfirmationRequest,
         removeComponent: () => setCustomDialog(null),
         toggleShortcutsHelp: actions.toggleShortcutsHelp,
@@ -285,11 +275,7 @@ export const useSlashCommandProcessor = (
         return false;
       }
 
-      const {
-        commandToExecute,
-        args,
-        canonicalPath: resolvedCommandPath,
-      } = parseSlashCommand(trimmed, commands);
+      const { commandToExecute, args } = parseSlashCommand(trimmed, commands);
 
       // Unknown slash input is regular text (e.g. file paths like
       // /home/user/file.txt); let it be sent to the model.
@@ -306,13 +292,6 @@ export const useSlashCommandProcessor = (
           userMessageTimestamp,
         );
       }
-
-      let hasError = false;
-
-      const subcommand =
-        resolvedCommandPath.length > 1
-          ? resolvedCommandPath.slice(1).join(' ')
-          : undefined;
 
       try {
         if (commandToExecute) {
@@ -384,30 +363,6 @@ export const useSlashCommandProcessor = (
                     case 'voice-model':
                       actions.openVoiceModelDialog();
                       return { type: 'handled' };
-                    case 'agentConfig': {
-                      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-                      const props = result.props as Record<string, unknown>;
-                      if (
-                        !props ||
-                        // eslint-disable-next-line no-restricted-syntax
-                        typeof props['name'] !== 'string' ||
-                        // eslint-disable-next-line no-restricted-syntax
-                        typeof props['displayName'] !== 'string' ||
-                        !props['definition']
-                      ) {
-                        throw new Error(
-                          'Received invalid properties for agentConfig dialog action.',
-                        );
-                      }
-
-                      actions.openAgentConfigDialog(
-                        props['name'],
-                        props['displayName'],
-                        // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-                        props['definition'] as AgentDefinition,
-                      );
-                      return { type: 'handled' };
-                    }
                     case 'permissions':
                       actions.openPermissionsDialog(
                         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
@@ -583,16 +538,6 @@ export const useSlashCommandProcessor = (
 
         return { type: 'handled' };
       } catch (e: unknown) {
-        hasError = true;
-        if (config) {
-          const event = makeSlashCommandEvent({
-            command: resolvedCommandPath[0],
-            subcommand,
-            status: SlashCommandStatus.ERROR,
-            extension_id: commandToExecute?.extensionId,
-          });
-          logSlashCommand(config, event);
-        }
         addItem(
           {
             type: MessageType.ERROR,
@@ -602,15 +547,6 @@ export const useSlashCommandProcessor = (
         );
         return { type: 'handled' };
       } finally {
-        if (config && resolvedCommandPath[0] && !hasError) {
-          const event = makeSlashCommandEvent({
-            command: resolvedCommandPath[0],
-            subcommand,
-            status: SlashCommandStatus.SUCCESS,
-            extension_id: commandToExecute?.extensionId,
-          });
-          logSlashCommand(config, event);
-        }
         setIsProcessing(false);
       }
     },

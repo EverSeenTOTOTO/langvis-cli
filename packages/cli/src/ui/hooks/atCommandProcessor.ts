@@ -134,33 +134,10 @@ function parseAllAtCommands(
   );
 }
 
-function categorizeAtCommands(
-  commandParts: AtCommandPart[],
-  config: Config,
-): {
-  agentParts: AtCommandPart[];
-  fileParts: AtCommandPart[];
-} {
-  const agentParts: AtCommandPart[] = [];
-  const fileParts: AtCommandPart[] = [];
-
-  const agentRegistry = config.getAgentRegistry?.();
-
-  for (const part of commandParts) {
-    if (part.type !== 'atPath' || part.content === '@') {
-      continue;
-    }
-
-    const name = part.content.substring(1);
-
-    if (agentRegistry?.getDefinition(name)) {
-      agentParts.push(part);
-    } else {
-      fileParts.push(part);
-    }
-  }
-
-  return { agentParts, fileParts };
+function collectAtPathCommands(commandParts: AtCommandPart[]): AtCommandPart[] {
+  return commandParts.filter(
+    (part) => part.type === 'atPath' && part.content !== '@',
+  );
 }
 
 /**
@@ -172,7 +149,7 @@ export async function checkPermissions(
   config: Config,
 ): Promise<string[]> {
   const commandParts = parseAllAtCommands(query);
-  const { fileParts } = categorizeAtCommands(commandParts, config);
+  const fileParts = collectAtPathCommands(commandParts);
   const permissionsRequired: string[] = [];
 
   for (const part of fileParts) {
@@ -366,7 +343,7 @@ async function resolveFilePaths(
 }
 
 /**
- * Rebuilds the user query, replacing @ commands with their resolved path specs or agent/resource names.
+ * Rebuilds the user query, replacing @ commands with their resolved path specs.
  */
 function constructInitialQuery(
   commandParts: AtCommandPart[],
@@ -576,7 +553,7 @@ export async function handleAtCommand({
 }: HandleAtCommandParams): Promise<HandleAtCommandResult> {
   const commandParts = parseAllAtCommands(query, escapePastedAtSymbols);
 
-  const { agentParts, fileParts } = categorizeAtCommands(commandParts, config);
+  const fileParts = collectAtPathCommands(commandParts);
 
   const { resolvedFiles, ignoredFiles } = await resolveFilePaths(
     fileParts,
@@ -587,7 +564,7 @@ export async function handleAtCommand({
 
   reportIgnoredFiles(ignoredFiles, onDebugMessage);
 
-  if (resolvedFiles.length === 0 && agentParts.length === 0) {
+  if (resolvedFiles.length === 0) {
     onDebugMessage('No valid file paths or agents found in @ commands.');
     return { processedQuery: [{ text: query }] };
   }
@@ -595,15 +572,6 @@ export async function handleAtCommand({
   const initialQueryText = constructInitialQuery(commandParts, resolvedFiles);
 
   const processedQueryParts: PartListUnion = [{ text: initialQueryText }];
-
-  if (agentParts.length > 0) {
-    const agentNames = agentParts.map((p) => p.content.substring(1));
-    const toolsList = agentNames.map((agent) => `'${agent}'`).join(', ');
-    const agentNudge = `\n<system_note>\nThe user has explicitly selected the following agent(s): ${agentNames.join(
-      ', ',
-    )}. Please use the following tool(s) to delegate the task: ${toolsList}.\n</system_note>\n`;
-    processedQueryParts.push({ text: agentNudge });
-  }
 
   const fileResult = await readLocalFiles(
     resolvedFiles,

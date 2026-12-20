@@ -14,19 +14,13 @@ import type { LoadedSettings } from '../../config/settings.js';
 import { MessageType } from '../types.js';
 import { BuiltinCommandLoader } from '../../services/BuiltinCommandLoader.js';
 import { FileCommandLoader } from '../../services/FileCommandLoader.js';
-import {
-  SlashCommandStatus,
-  makeFakeConfig,
-  type GeminiClient,
-} from '@google/gemini-cli-core';
+import { makeFakeConfig, type GeminiClient } from '@google/gemini-cli-core';
 
 const {
-  logSlashCommand,
   mockBuiltinLoadCommands,
   mockFileLoadCommands,
   mockUseAlternateBuffer,
 } = vi.hoisted(() => ({
-  logSlashCommand: vi.fn(),
   mockBuiltinLoadCommands: vi.fn().mockResolvedValue([]),
   mockFileLoadCommands: vi.fn().mockResolvedValue([]),
   mockUseAlternateBuffer: vi.fn().mockReturnValue(false),
@@ -35,16 +29,6 @@ const {
 vi.mock('./useAlternateBuffer.js', () => ({
   useAlternateBuffer: mockUseAlternateBuffer,
 }));
-
-vi.mock('@google/gemini-cli-core', async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import('@google/gemini-cli-core')>();
-
-  return {
-    ...original,
-    logSlashCommand,
-  };
-});
 
 const { mockProcessExit } = vi.hoisted(() => ({
   mockProcessExit: vi.fn((_code?: number): never => undefined as never),
@@ -135,11 +119,6 @@ describe('useSlashCommandProcessor', () => {
       fileCommands?: SlashCommand[];
       setIsProcessing?: (isProcessing: boolean) => void;
       refreshStatic?: () => void;
-      openAgentConfigDialog?: (
-        name: string,
-        displayName: string,
-        definition: unknown,
-      ) => void;
     } = {},
   ) => {
     const {
@@ -147,7 +126,6 @@ describe('useSlashCommandProcessor', () => {
       fileCommands = [],
       setIsProcessing = vi.fn(),
       refreshStatic = vi.fn(),
-      openAgentConfigDialog = vi.fn(),
     } = options;
 
     mockBuiltinLoadCommands.mockResolvedValue(Object.freeze(builtinCommands));
@@ -175,7 +153,6 @@ describe('useSlashCommandProcessor', () => {
             openSessionBrowser: vi.fn(),
             openModelDialog: mockOpenModelDialog,
             openVoiceModelDialog: vi.fn(),
-            openAgentConfigDialog,
             openPermissionsDialog: vi.fn(),
             quit: mockSetQuittingMessages,
             setDebugMessage: vi.fn(),
@@ -469,43 +446,6 @@ describe('useSlashCommandProcessor', () => {
           expect(mockFn).toHaveBeenCalled();
         },
       );
-
-      it('should handle "dialog: agentConfig" action with props', async () => {
-        const mockOpenAgentConfigDialog = vi.fn();
-        const agentDefinition = { name: 'test-agent' };
-        const commandName = 'agentconfigcmd';
-        const command = createTestCommand({
-          name: commandName,
-          action: vi.fn().mockResolvedValue({
-            type: 'dialog',
-            dialog: 'agentConfig',
-            props: {
-              name: 'test-agent',
-              displayName: 'Test Agent',
-              definition: agentDefinition,
-            },
-          }),
-        });
-
-        const result = await setupProcessorHook({
-          builtinCommands: [command],
-          openAgentConfigDialog: mockOpenAgentConfigDialog,
-        });
-
-        await waitFor(() =>
-          expect(result.current.slashCommands).toHaveLength(1),
-        );
-
-        await act(async () => {
-          await result.current.handleSlashCommand(`/${commandName}`);
-        });
-
-        expect(mockOpenAgentConfigDialog).toHaveBeenCalledWith(
-          'test-agent',
-          'Test Agent',
-          agentDefinition,
-        );
-      });
     });
 
     it('should handle "load_history" action', async () => {
@@ -869,110 +809,6 @@ describe('useSlashCommandProcessor', () => {
       unmountHook = undefined;
 
       expect(abortSpy).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('Slash Command Logging', () => {
-    const mockCommandAction = vi.fn().mockResolvedValue({ type: 'handled' });
-    let loggingTestCommands: SlashCommand[];
-
-    beforeEach(() => {
-      mockCommandAction.mockClear();
-      vi.mocked(logSlashCommand).mockClear();
-      loggingTestCommands = [
-        createTestCommand({
-          name: 'logtest',
-          action: vi
-            .fn()
-            .mockResolvedValue({ type: 'message', content: 'hello world' }),
-        }),
-        createTestCommand({
-          name: 'logwithsub',
-          subCommands: [
-            createTestCommand({
-              name: 'sub',
-              action: mockCommandAction,
-            }),
-          ],
-        }),
-        createTestCommand({
-          name: 'fail',
-          action: vi.fn().mockRejectedValue(new Error('oh no!')),
-        }),
-        createTestCommand({
-          name: 'logalias',
-          altNames: ['la'],
-          action: mockCommandAction,
-        }),
-      ];
-    });
-
-    it.each([
-      {
-        command: '/logtest',
-        expectedLog: {
-          command: 'logtest',
-          subcommand: undefined,
-          status: SlashCommandStatus.SUCCESS,
-        },
-        desc: 'simple slash command',
-      },
-      {
-        command: '/fail',
-        expectedLog: {
-          command: 'fail',
-          status: SlashCommandStatus.ERROR,
-          subcommand: undefined,
-        },
-        desc: 'failure event for failed command',
-      },
-      {
-        command: '/logwithsub sub',
-        expectedLog: {
-          command: 'logwithsub',
-          subcommand: 'sub',
-        },
-        desc: 'slash command with subcommand',
-      },
-      {
-        command: '/la',
-        expectedLog: {
-          command: 'logalias',
-        },
-        desc: 'command path when alias is used',
-      },
-    ])('should log $desc', async ({ command, expectedLog }) => {
-      const result = await setupProcessorHook({
-        builtinCommands: loggingTestCommands,
-      });
-      await waitFor(() => expect(result.current.slashCommands).toBeDefined());
-
-      await act(async () => {
-        await result.current.handleSlashCommand(command);
-      });
-
-      await waitFor(() => {
-        expect(logSlashCommand).toHaveBeenCalledWith(
-          mockConfig,
-          expect.objectContaining(expectedLog),
-        );
-      });
-    });
-
-    it.each([
-      { command: '/bogusbogusbogus', desc: 'bogus command' },
-      { command: '/unknown', desc: 'unknown command' },
-    ])('should not log for $desc', async ({ command }) => {
-      const result = await setupProcessorHook({
-        builtinCommands: loggingTestCommands,
-      });
-      await waitFor(() => expect(result.current.slashCommands).toBeDefined());
-
-      await act(async () => {
-        await result.current.handleSlashCommand(command);
-      });
-
-      expect(logSlashCommand).not.toHaveBeenCalled();
     });
   });
 });

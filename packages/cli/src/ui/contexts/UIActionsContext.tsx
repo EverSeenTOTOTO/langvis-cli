@@ -7,11 +7,10 @@
 import { createContext, useContext } from 'react';
 import { type Key } from '../hooks/useKeypress.js';
 import { type FolderTrustChoice } from '../components/FolderTrustDialog.js';
-import { type EditorType, type AgentDefinition } from '@google/gemini-cli-core';
+import { type EditorType } from '@google/gemini-cli-core';
 import { type LoadableSettingScope } from '../../config/settings.js';
 import { type PermissionsDialogProps } from '../components/PermissionsModifyTrustDialog.js';
 import type { SessionInfo } from '../../utils/sessionUtils.js';
-import { type NewAgentsChoice } from '../components/NewAgentsNotification.js';
 
 export interface UIActions {
   handleThemeSelect: (
@@ -29,12 +28,6 @@ export interface UIActions {
   closeModelDialog: () => void;
   openVoiceModelDialog: () => void;
   closeVoiceModelDialog: () => void;
-  openAgentConfigDialog: (
-    name: string,
-    displayName: string,
-    definition: AgentDefinition,
-  ) => void;
-  closeAgentConfigDialog: () => void;
   openPermissionsDialog: (props?: PermissionsDialogProps) => void;
   closePermissionsDialog: () => void;
   setShellModeActive: (value: boolean) => void;
@@ -63,7 +56,6 @@ export interface UIActions {
   onHintClear: () => void;
   onHintSubmit: (hint: string) => void;
   handleRestart: () => void;
-  handleNewAgentsSelect: (choice: NewAgentsChoice) => Promise<void>;
   getPreferredEditor: () => EditorType | undefined;
   setVoiceModeEnabled: (value: boolean) => void;
 }

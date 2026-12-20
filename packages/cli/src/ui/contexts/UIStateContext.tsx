@@ -17,7 +17,6 @@ import type { CommandContext, SlashCommand } from '../commands/types.js';
 
 import type {
   ApprovalMode,
-  AgentDefinition,
   FolderDiscoveryResults,
   RunUsage,
 } from '@google/gemini-cli-core';
@@ -44,10 +43,6 @@ export interface UIState {
   isSessionBrowserOpen: boolean;
   isModelDialogOpen: boolean;
   isVoiceModelDialogOpen: boolean;
-  isAgentConfigDialogOpen: boolean;
-  selectedAgentName?: string;
-  selectedAgentDisplayName?: string;
-  selectedAgentDefinition?: AgentDefinition;
   isPermissionsDialogOpen: boolean;
   permissionsDialogProps: { targetDirectory?: string } | null;
   slashCommands: readonly SlashCommand[] | undefined;
@@ -118,7 +113,6 @@ export interface UIState {
   customDialog: React.ReactNode | null;
   terminalBackgroundColor: TerminalBackgroundColor;
   settingsNonce: number;
-  newAgents: AgentDefinition[] | null;
   showIsExpandableHint: boolean;
   hintMode: boolean;
   hintBuffer: string;

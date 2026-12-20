@@ -21,7 +21,6 @@ describe('SettingsSchema', () => {
         'general',
         'ui',
         'privacy',
-        'telemetry',
         'model',
         'context',
         'tools',
@@ -224,7 +223,6 @@ describe('SettingsSchema', () => {
       expect(getSettingsSchema().tools.properties.core.showInDialog).toBe(
         false,
       );
-      expect(getSettingsSchema().telemetry.showInDialog).toBe(false);
 
       // Check that some settings are appropriately hidden
       expect(getSettingsSchema().ui.properties.theme.showInDialog).toBe(false); // Changed to false
@@ -386,17 +384,6 @@ describe('SettingsSchema', () => {
       expect(
         getSettingsSchema().ui.properties.showShortcutsHint.description,
       ).toBe('Show the "? for shortcuts" hint above the input.');
-    });
-
-    it('should have enableAgents setting in schema', () => {
-      const setting = getSettingsSchema().experimental.properties.enableAgents;
-      expect(setting).toBeDefined();
-      expect(setting.type).toBe('boolean');
-      expect(setting.category).toBe('Experimental');
-      expect(setting.default).toBe(true);
-      expect(setting.requiresRestart).toBe(true);
-      expect(setting.showInDialog).toBe(false);
-      expect(setting.description).toBe('Enable local and remote subagents.');
     });
 
     it('should have skills setting enabled by default', () => {

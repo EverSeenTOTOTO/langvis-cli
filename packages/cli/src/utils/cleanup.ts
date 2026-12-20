@@ -8,8 +8,6 @@ import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import {
   Storage,
-  shutdownTelemetry,
-  isTelemetrySdkInitialized,
   ExitCodes,
   resetBrowserSession,
 } from '@google/gemini-cli-core';
@@ -17,7 +15,7 @@ import type { Config } from '@google/gemini-cli-core';
 
 const cleanupFunctions: Array<(() => void) | (() => Promise<void>)> = [];
 const syncCleanupFunctions: Array<() => void> = [];
-let configForTelemetry: Config | null = null;
+let configForDispose: Config | null = null;
 let isShuttingDown = false;
 
 export function registerCleanup(fn: (() => void) | (() => Promise<void>)) {
@@ -49,7 +47,7 @@ export function removeSyncCleanup(fn: () => void) {
 export function resetCleanupForTesting() {
   cleanupFunctions.length = 0;
   syncCleanupFunctions.length = 0;
-  configForTelemetry = null;
+  configForDispose = null;
   isShuttingDown = false;
 }
 
@@ -65,11 +63,11 @@ export function runSyncCleanup() {
 }
 
 /**
- * Register the config instance for telemetry shutdown.
+ * Holds the config so exit cleanup can dispose it.
  * This must be called early in the application lifecycle.
  */
-export function registerTelemetryConfig(config: Config) {
-  configForTelemetry = config;
+export function registerConfigForDispose(config: Config) {
+  configForDispose = config;
 }
 
 export async function runExitCleanup() {
@@ -90,21 +88,11 @@ export async function runExitCleanup() {
   // Close persistent browser sessions before disposing config（同步 no-op）
   resetBrowserSession();
 
-  if (configForTelemetry) {
+  if (configForDispose) {
     try {
-      await configForTelemetry.dispose();
+      await configForDispose.dispose();
     } catch {
       // Ignore errors during disposal
-    }
-  }
-
-  // IMPORTANT: Shutdown telemetry AFTER all other cleanup functions have run
-  // This ensures SessionEnd hooks and other telemetry are properly flushed
-  if (configForTelemetry && isTelemetrySdkInitialized()) {
-    try {
-      await shutdownTelemetry(configForTelemetry);
-    } catch {
-      // Ignore errors during telemetry shutdown
     }
   }
 }

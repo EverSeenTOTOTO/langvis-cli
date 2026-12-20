@@ -5,12 +5,7 @@
  */
 
 import { EventEmitter } from 'node:events';
-import type { AgentDefinition } from '../agents/types.js';
 import type { EditorType } from './editor.js';
-import type {
-  TokenStorageInitializationEvent,
-  KeychainAvailabilityEvent,
-} from '../telemetry/types.js';
 import type { ApprovalMode } from '../policy/types.js';
 
 /**
@@ -99,13 +94,6 @@ export interface RetryAttemptPayload {
   model: string;
 }
 
-/**
- * Payload for the 'agents-discovered' event.
- */
-export interface AgentsDiscoveredPayload {
-  agents: AgentDefinition[];
-}
-
 export interface SlashCommandConflict {
   name: string;
   renamedTo: string;
@@ -133,14 +121,10 @@ export enum CoreEvent {
   MemoryChanged = 'memory-changed',
   ExternalEditorClosed = 'external-editor-closed',
   SettingsChanged = 'settings-changed',
-  AgentsRefreshed = 'agents-refreshed',
   RetryAttempt = 'retry-attempt',
-  AgentsDiscovered = 'agents-discovered',
   RequestEditorSelection = 'request-editor-selection',
   EditorSelected = 'editor-selected',
   SlashCommandConflicts = 'slash-command-conflicts',
-  TelemetryKeychainAvailability = 'telemetry-keychain-availability',
-  TelemetryTokenStorageType = 'telemetry-token-storage-type',
 }
 
 /**
@@ -159,14 +143,10 @@ export interface CoreEvents {
   [CoreEvent.MemoryChanged]: [MemoryChangedPayload];
   [CoreEvent.ExternalEditorClosed]: never[];
   [CoreEvent.SettingsChanged]: never[];
-  [CoreEvent.AgentsRefreshed]: never[];
   [CoreEvent.RetryAttempt]: [RetryAttemptPayload];
-  [CoreEvent.AgentsDiscovered]: [AgentsDiscoveredPayload];
   [CoreEvent.RequestEditorSelection]: never[];
   [CoreEvent.EditorSelected]: [EditorSelectedPayload];
   [CoreEvent.SlashCommandConflicts]: [SlashCommandConflictsPayload];
-  [CoreEvent.TelemetryKeychainAvailability]: [KeychainAvailabilityEvent];
-  [CoreEvent.TelemetryTokenStorageType]: [TokenStorageInitializationEvent];
 }
 
 type EventBacklogItem = {
@@ -275,23 +255,11 @@ export class CoreEventEmitter extends EventEmitter<CoreEvents> {
   /**
    * Notifies subscribers that agents have been refreshed.
    */
-  emitAgentsRefreshed(): void {
-    this.emit(CoreEvent.AgentsRefreshed);
-  }
-
   /**
    * Notifies subscribers that a retry attempt is happening.
    */
   emitRetryAttempt(payload: RetryAttemptPayload): void {
     this.emit(CoreEvent.RetryAttempt, payload);
-  }
-
-  /**
-   * Notifies subscribers that new unacknowledged agents have been discovered.
-   */
-  emitAgentsDiscovered(agents: AgentDefinition[]): void {
-    const payload: AgentsDiscoveredPayload = { agents };
-    this._emitOrQueue(CoreEvent.AgentsDiscovered, payload);
   }
 
   emitSlashCommandConflicts(conflicts: SlashCommandConflict[]): void {
@@ -335,14 +303,6 @@ export class CoreEventEmitter extends EventEmitter<CoreEvents> {
         ...argsToEmit,
       );
     }
-  }
-
-  emitTelemetryKeychainAvailability(event: KeychainAvailabilityEvent): void {
-    this._emitOrQueue(CoreEvent.TelemetryKeychainAvailability, event);
-  }
-
-  emitTelemetryTokenStorageType(event: TokenStorageInitializationEvent): void {
-    this._emitOrQueue(CoreEvent.TelemetryTokenStorageType, event);
   }
 }
 

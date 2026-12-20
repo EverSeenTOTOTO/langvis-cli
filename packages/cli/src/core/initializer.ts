@@ -4,11 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
-  type Config,
-  StartSessionEvent,
-  logCliConfiguration,
-} from '@google/gemini-cli-core';
+import { type Config } from '@google/gemini-cli-core';
 import { type LoadedSettings } from '../config/settings.js';
 import { validateTheme } from './theme.js';
 
@@ -29,11 +25,6 @@ export async function initializeApp(
   settings: LoadedSettings,
 ): Promise<InitializationResult> {
   const themeError = validateTheme(settings);
-
-  logCliConfiguration(
-    config,
-    new StartSessionEvent(config, config.getToolRegistry()),
-  );
 
   return {
     themeError,

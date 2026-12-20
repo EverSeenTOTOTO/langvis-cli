@@ -17,7 +17,6 @@ import {
   DEFAULT_GEMINI_EMBEDDING_MODEL,
   DEFAULT_FILE_FILTERING_OPTIONS,
   FileDiscoveryService,
-  resolveTelemetrySettings,
   FatalConfigError,
   getErrorMessage,
   debugLogger,
@@ -677,22 +676,6 @@ export async function loadCliConfig(
     approvalMode = ApprovalMode.DEFAULT;
   }
 
-  let telemetrySettings;
-  try {
-    telemetrySettings = await resolveTelemetrySettings({
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      env: process.env as unknown as Record<string, string | undefined>,
-      settings: settings.telemetry,
-    });
-  } catch (err) {
-    if (err instanceof FatalConfigError) {
-      throw new FatalConfigError(
-        `Invalid telemetry configuration: ${err.message}.`,
-      );
-    }
-    throw err;
-  }
-
   // -p/--prompt forces non-interactive (headless) mode
   // -i/--prompt-interactive forces interactive mode with an initial prompt
   const interactive =
@@ -751,17 +734,6 @@ export async function loadCliConfig(
   }
 
   // TODO(joshualitt): Clean this up alongside removal of the legacy config.
-  let profileSelector: string | undefined = undefined;
-  if (settings.experimental?.stressTestProfile) {
-    profileSelector = 'stressTestProfile';
-  } else if (settings.experimental?.powerUserProfile) {
-    profileSelector = 'powerUserProfile';
-  }
-
-  const contextManagement = {
-    enabled: !!profileSelector,
-  };
-
   return new Config({
     acpMode: isAcpMode,
     clientName,
@@ -781,7 +753,6 @@ export async function loadCliConfig(
     worktreeSettings,
 
     coreTools: settings.tools?.core || undefined,
-    experimentalContextManagementConfig: profileSelector,
     allowedTools: allowedTools.length > 0 ? allowedTools : undefined,
     excludeTools,
     toolDiscoveryCommand: settings.tools?.discoveryCommand,
@@ -797,7 +768,6 @@ export async function loadCliConfig(
       ...settings.ui?.accessibility,
       screenReader,
     },
-    telemetry: telemetrySettings,
     usageStatisticsEnabled: settings.privacy?.usageStatisticsEnabled,
     fileFiltering,
     checkpointing: settings.general?.checkpointing?.enabled,
@@ -813,7 +783,6 @@ export async function loadCliConfig(
 
     listSessions: argv.listSessions || false,
     deleteSession: argv.deleteSession,
-    enableAgents: settings.experimental?.enableAgents,
     plan: settings.general?.plan?.enabled ?? true,
     tracker: settings.experimental?.taskTracker,
     planSettings: settings.general?.plan?.directory
@@ -822,7 +791,6 @@ export async function loadCliConfig(
     enableEventDrivenScheduler: true,
     skillsSupport: settings.skills?.enabled ?? true,
     disabledSkills: settings.skills?.disabled,
-    contextManagement,
     noBrowser: !!process.env['NO_BROWSER'],
     summarizeToolOutput: settings.model?.summarizeToolOutput,
     folderTrust,

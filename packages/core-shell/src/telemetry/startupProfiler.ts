@@ -5,13 +5,8 @@
  */
 
 import { performance } from 'node:perf_hooks';
-import * as os from 'node:os';
-import * as fs from 'node:fs';
 import type { Config } from '../config/config.js';
-import { recordStartupPerformance } from './metrics.js';
 import { debugLogger } from '../utils/debugLogger.js';
-import { StartupStatsEvent, type StartupPhaseStats } from './types.js';
-import { logStartupStats } from './loggers.js';
 
 interface StartupPhase {
   name: string;
@@ -142,94 +137,36 @@ export class StartupProfiler {
   }
 
   /**
-   * Flushes buffered metrics to the telemetry system.
+   * Logs the collected startup phase durations (debug level) and clears them.
    */
-  flush(config: Config): void {
+  flush(_config: Config): void {
     debugLogger.debug(
       '[STARTUP] StartupProfiler.flush() called with',
       this.phases.size,
       'phases',
     );
 
-    const commonDetails = {
-      os_platform: os.platform(),
-      os_arch: os.arch(),
-      os_release: os.release(),
-      is_docker: fs.existsSync('/.dockerenv'),
-    };
-
-    // Get all performance measures.
     const measures = performance.getEntriesByType('measure');
 
     for (const phase of this.phases.values()) {
-      // Warn about incomplete phases.
       if (!phase.ended) {
         debugLogger.warn(
           `[STARTUP] Phase '${phase.name}' was started but never ended. Skipping metrics.`,
         );
         continue;
       }
-
-      // Find the corresponding measure.
       const measure = measures.find((m) => m.name === phase.name);
-
-      if (measure && phase.cpuUsage) {
-        const details = {
-          ...commonDetails,
-          cpu_usage_user: phase.cpuUsage.user,
-          cpu_usage_system: phase.cpuUsage.system,
-          ...phase.details,
-        };
-
-        debugLogger.debug(
-          '[STARTUP] Recording metric for phase:',
-          phase.name,
-          'duration:',
-          measure.duration,
-        );
-        recordStartupPerformance(config, measure.duration, {
-          phase: phase.name,
-          details,
-        });
-      } else {
+      if (!measure || !phase.cpuUsage) {
         debugLogger.debug(
           '[STARTUP] Skipping phase without measure:',
           phase.name,
         );
+        continue;
       }
-    }
-
-    // Emit StartupStats event
-    const startupPhases: StartupPhaseStats[] = [];
-    for (const phase of this.phases.values()) {
-      if (!phase.ended) continue;
-      const measure = measures.find((m) => m.name === phase.name);
-      if (measure && phase.cpuUsage) {
-        startupPhases.push({
-          name: phase.name,
-          duration_ms: Math.round(measure.duration),
-          cpu_usage_user_usec: phase.cpuUsage.user,
-          cpu_usage_system_usec: phase.cpuUsage.system,
-          start_time_usec: Math.round(
-            (performance.timeOrigin + measure.startTime) * 1000,
-          ),
-          end_time_usec: Math.round(
-            (performance.timeOrigin + measure.startTime + measure.duration) *
-              1000,
-          ),
-        });
-      }
-    }
-
-    if (startupPhases.length > 0) {
-      logStartupStats(
-        config,
-        new StartupStatsEvent(
-          startupPhases,
-          os.platform(),
-          os.release(),
-          fs.existsSync('/.dockerenv'),
-        ),
+      debugLogger.debug(
+        `[STARTUP] ${phase.name}: ${measure.duration.toFixed(1)}ms`,
+        `cpu user ${phase.cpuUsage.user}µs / system ${phase.cpuUsage.system}µs`,
+        phase.details ?? {},
       );
     }
 

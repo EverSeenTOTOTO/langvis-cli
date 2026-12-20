@@ -67,7 +67,6 @@ export function SuggestionsDisplay({
 
   const COMMAND_KIND_SUFFIX: Partial<Record<CommandKind, string>> = {
     [CommandKind.MCP_PROMPT]: ' [MCP]',
-    [CommandKind.AGENT]: ' [Agent]',
   };
 
   const getFullLabel = (s: Suggestion) =>

@@ -19,7 +19,6 @@ import { coreEvents } from '../utils/events.js';
 import { GeminiClient } from '../core/client.js';
 import { ToolRegistry } from '../tools/tool-registry.js';
 import { ResourceRegistry } from '../resources/resource-registry.js';
-import { AgentRegistry } from '../agents/registry.js';
 import { SkillManager } from '../skills/skillManager.js';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import { GitService } from '../services/gitService.js';
@@ -28,7 +27,6 @@ import {
   type FileSystemService,
 } from '../services/fileSystemService.js';
 import { InjectionService } from './injectionService.js';
-import { TelemetryTarget } from '../telemetry/index.js';
 import { OutputFormat } from '../output/types.js';
 import type {
   UserTierId,
@@ -39,7 +37,6 @@ import type { Experiments } from '../code_assist/experiments/types.js';
 
 /** 超额策略只是设置面的字段值，计费本身在 langvis 里不存在。 */
 export type OverageStrategy = 'always' | 'never' | 'ask';
-import type { ContextManagementConfig } from '../context/types.js';
 import type { HierarchicalMemory } from './memory.js';
 import type { ConversationRecord } from '../services/chatRecordingTypes.js';
 
@@ -96,18 +93,6 @@ export interface PlanSettings {
   enabled?: boolean;
   directory?: string;
   modelRouting?: boolean;
-}
-
-export interface TelemetrySettings {
-  enabled?: boolean;
-  traces?: boolean;
-  target?: TelemetryTarget;
-  otlpEndpoint?: string;
-  otlpProtocol?: 'grpc' | 'http';
-  logPrompts?: boolean;
-  outfile?: string;
-  useCollector?: boolean;
-  useCliAuth?: boolean;
 }
 
 export interface OutputSettings {
@@ -270,7 +255,6 @@ export interface ConfigParameters {
   showMemoryUsage?: boolean;
   contextFileName?: string | string[];
   accessibility?: AccessibilitySettings;
-  telemetry?: TelemetrySettings;
   usageStatisticsEnabled?: boolean;
   fileFiltering?: {
     respectGitIgnore?: boolean;
@@ -334,8 +318,6 @@ export interface ConfigParameters {
   dynamicModelConfiguration?: boolean;
   modelConfigServiceConfig?: ModelConfigServiceConfig;
   experiments?: Experiments;
-  contextManagement?: Partial<ContextManagementConfig>;
-  enableAgents?: boolean;
   enableEventDrivenScheduler?: boolean;
   skillsSupport?: boolean;
   disabledSkills?: string[];
@@ -343,7 +325,6 @@ export interface ConfigParameters {
   autoDistillation?: boolean;
   experimentalAutoMemory?: boolean;
   experimentalGemma?: boolean;
-  experimentalContextManagementConfig?: string;
   experimentalAgentHistoryTruncation?: boolean;
   experimentalAgentHistoryTruncationThreshold?: number;
   experimentalAgentHistoryRetainedMessages?: number;
@@ -442,7 +423,6 @@ export class Config {
   private readonly directWebFetch: boolean;
   private readonly agentSessionNoninteractiveEnabled: boolean;
   private readonly agentSessionInteractiveEnabled: boolean;
-  private readonly enableAgents: boolean;
   private readonly skillsSupport: boolean;
   private readonly experimentalAutoMemory: boolean;
   private readonly experimentalGemma: boolean;
@@ -460,7 +440,6 @@ export class Config {
   private readonly onModelChange: ((model: string) => void) | undefined;
 
   private initialized = false;
-  private agentRegistry?: AgentRegistry;
   private skillManager?: SkillManager;
   private _toolRegistry?: ToolRegistry;
   private _resourceRegistry?: ResourceRegistry;
@@ -478,26 +457,6 @@ export class Config {
   private quotaErrorOccurred = false;
   private contentGeneratorConfig?: ContentGeneratorConfig;
   private lastRetrievedQuota?: RetrieveUserQuotaResponse;
-  private readonly contextManagementConfigValue: ContextManagementConfig = {
-    enabled: false,
-    historyWindow: { maxTokens: 0, retainedTokens: 0 },
-    messageLimits: {
-      normalMaxTokens: 0,
-      retainedMaxTokens: 0,
-      normalizationHeadRatio: 0,
-    },
-    tools: {
-      distillation: {
-        maxOutputTokens: 4096,
-        summarizationThresholdTokens: 4096,
-      },
-      outputMasking: {
-        protectionThresholdTokens: Number.MAX_SAFE_INTEGER,
-        minPrunableThresholdTokens: Number.MAX_SAFE_INTEGER,
-        protectLatestTurn: false,
-      },
-    },
-  };
   private experiments?: Experiments;
 
   readonly storage: Storage;
@@ -575,7 +534,6 @@ export class Config {
     // 关键：langvis 走 AgentProtocol 路径，交互会话必须启用。
     this.agentSessionInteractiveEnabled = true;
     this.agentSessionNoninteractiveEnabled = false;
-    this.enableAgents = params.enableAgents ?? false;
     this.skillsSupport = params.skillsSupport ?? false;
     this.experimentalAutoMemory = params.experimentalAutoMemory ?? false;
     this.experimentalGemma = params.experimentalGemma ?? false;
@@ -869,11 +827,6 @@ export class Config {
     return this.workspaceContext;
   }
 
-  getAgentRegistry(): AgentRegistry {
-    this.agentRegistry ??= new AgentRegistry(this);
-    return this.agentRegistry;
-  }
-
   getToolRegistry(): ToolRegistry {
     return this.toolRegistry;
   }
@@ -987,10 +940,6 @@ export class Config {
     return undefined;
   }
 
-  isContextManagementEnabled(): boolean {
-    return false;
-  }
-
   isAgentSessionSubagentEnabled(): boolean {
     return false;
   }
@@ -1007,34 +956,12 @@ export class Config {
     return this.experimentalGemma;
   }
 
-  getExperimentalContextManagementConfig(): string | undefined {
-    return undefined;
-  }
-
-  getContextManagementConfig(): ContextManagementConfig {
-    return this.contextManagementConfigValue;
-  }
-
   isTopicUpdateNarrationEnabled(): boolean {
     return false;
   }
 
   isModelSteeringEnabled(): boolean {
     return this.modelSteering;
-  }
-
-  async getToolOutputMaskingConfig(): Promise<{
-    enabled: boolean;
-    protectionThresholdTokens: number;
-    minPrunableThresholdTokens: number;
-    protectLatestTurn: boolean;
-  }> {
-    return {
-      enabled: false,
-      protectionThresholdTokens: Number.MAX_SAFE_INTEGER,
-      minPrunableThresholdTokens: Number.MAX_SAFE_INTEGER,
-      protectLatestTurn: false,
-    };
   }
 
   getGeminiMdFileCount(): number {
@@ -1109,48 +1036,12 @@ export class Config {
     return false;
   }
 
-  getTelemetryEnabled(): boolean {
-    return false;
-  }
-
-  getTelemetryTracesEnabled(): boolean {
-    return false;
-  }
-
-  getTelemetryLogPromptsEnabled(): boolean {
-    return false;
-  }
-
-  getTelemetryOtlpEndpoint(): string {
-    return '';
-  }
-
-  getTelemetryOtlpProtocol(): 'grpc' | 'http' {
-    return 'grpc';
-  }
-
-  getTelemetryTarget(): TelemetryTarget {
-    return TelemetryTarget.GCP;
-  }
-
-  getTelemetryOutfile(): string | undefined {
-    return undefined;
-  }
-
   getBillingSettings(): { overageStrategy: OverageStrategy } {
     return this.billing;
   }
 
   setOverageStrategy(strategy: OverageStrategy): void {
     this.billing.overageStrategy = strategy;
-  }
-
-  getTelemetryUseCollector(): boolean {
-    return false;
-  }
-
-  getTelemetryUseCliAuth(): boolean {
-    return false;
   }
 
   getGeminiClient(): GeminiClient {
@@ -1264,10 +1155,6 @@ export class Config {
 
   setApprovedPlanPath(path: string | undefined): void {
     this.approvedPlanPath = path;
-  }
-
-  isAgentsEnabled(): boolean {
-    return this.enableAgents;
   }
 
   isEventDrivenSchedulerEnabled(): boolean {

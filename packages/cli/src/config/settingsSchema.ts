@@ -14,7 +14,6 @@ import {
   DEFAULT_MODEL_CONFIGS,
   EDITOR_OPTIONS,
   type BugCommandSettings,
-  type TelemetrySettings,
   type AuthType,
   type AgentOverride,
   type CustomTheme,
@@ -756,17 +755,6 @@ const SETTINGS_SCHEMA = {
         showInDialog: false,
       },
     },
-  },
-
-  telemetry: {
-    type: 'object',
-    label: 'Telemetry',
-    category: 'Advanced',
-    requiresRestart: true,
-    default: undefined as TelemetrySettings | undefined,
-    description: 'Telemetry configuration.',
-    showInDialog: false,
-    ref: 'TelemetrySettings',
   },
 
   billing: {
@@ -1592,15 +1580,6 @@ const SETTINGS_SCHEMA = {
           },
         },
       },
-      enableAgents: {
-        type: 'boolean',
-        label: 'Enable Agents',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: true,
-        description: 'Enable local and remote subagents.',
-        showInDialog: false,
-      },
       extensionManagement: {
         type: 'boolean',
         label: 'Extension Management',
@@ -1649,26 +1628,6 @@ const SETTINGS_SCHEMA = {
           'Enable dynamic model configuration (definitions, resolutions, and chains) via settings.',
         showInDialog: false,
       },
-      stressTestProfile: {
-        type: 'boolean',
-        label:
-          'Use the stress test profile to aggressively trigger context management.',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: false,
-        description:
-          'Significantly lowers token limits to force early garbage collection and distillation for testing purposes.',
-        showInDialog: false,
-      },
-      powerUserProfile: {
-        type: 'boolean',
-        label: 'Use the power user profile to manage agent contexts.',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: false,
-        description: 'Less cache friendly version of the generalist profile.',
-        showInDialog: false,
-      },
       topicUpdateNarration: {
         type: 'boolean',
         label: 'Topic & Update Narration',
@@ -1708,171 +1667,6 @@ const SETTINGS_SCHEMA = {
         showInDialog: false,
         items: { type: 'string' },
         mergeStrategy: MergeStrategy.UNION,
-      },
-    },
-  },
-
-  contextManagement: {
-    type: 'object',
-    label: 'Context Management',
-    category: 'Experimental',
-    requiresRestart: true,
-    default: {},
-    description:
-      'Settings for agent history and tool distillation context management.',
-    showInDialog: false,
-    properties: {
-      historyWindow: {
-        type: 'object',
-        label: 'History Window Settings',
-        category: 'Context Management',
-        requiresRestart: true,
-        default: {},
-        showInDialog: false,
-        properties: {
-          maxTokens: {
-            type: 'number',
-            label: 'Max Tokens',
-            category: 'Context Management',
-            requiresRestart: true,
-            default: 150_000,
-            description:
-              'The number of tokens to allow before triggering compression.',
-            showInDialog: false,
-          },
-          retainedTokens: {
-            type: 'number',
-            label: 'Retained Tokens',
-            category: 'Context Management',
-            requiresRestart: true,
-            default: 40_000,
-            description: 'The number of tokens to always retain.',
-            showInDialog: false,
-          },
-        },
-      },
-      messageLimits: {
-        type: 'object',
-        label: 'Message Limits',
-        category: 'Context Management',
-        requiresRestart: true,
-        default: {},
-        showInDialog: false,
-        properties: {
-          normalMaxTokens: {
-            type: 'number',
-            label: 'Normal Maximum Tokens',
-            category: 'Context Management',
-            requiresRestart: true,
-            default: 2500,
-            description:
-              'The target number of tokens to budget for a normal conversation turn.',
-            showInDialog: false,
-          },
-          retainedMaxTokens: {
-            type: 'number',
-            label: 'Retained Maximum Tokens',
-            category: 'Context Management',
-            requiresRestart: true,
-            default: 12000,
-            description:
-              'The maximum number of tokens a single conversation turn can consume before truncation.',
-            showInDialog: false,
-          },
-          normalizationHeadRatio: {
-            type: 'number',
-            label: 'Normalization Head Ratio',
-            category: 'Context Management',
-            requiresRestart: true,
-            default: 0.25,
-            description:
-              'The ratio of tokens to retain from the beginning of a truncated message (0.0 to 1.0).',
-            showInDialog: false,
-          },
-        },
-      },
-      tools: {
-        type: 'object',
-        label: 'Context Management Tools',
-        category: 'Context Management',
-        requiresRestart: true,
-        default: {},
-        showInDialog: false,
-        properties: {
-          distillation: {
-            type: 'object',
-            label: 'Tool Distillation',
-            category: 'Context Management',
-            requiresRestart: true,
-            default: {},
-            showInDialog: false,
-            properties: {
-              maxOutputTokens: {
-                type: 'number',
-                label: 'Max Output Tokens',
-                category: 'Context Management',
-                requiresRestart: true,
-                default: 10_000,
-                description:
-                  'Maximum tokens to show to the model when truncating large tool outputs.',
-                showInDialog: false,
-              },
-              summarizationThresholdTokens: {
-                type: 'number',
-                label: 'Tool Summarization Threshold',
-                category: 'Context Management',
-                requiresRestart: true,
-                default: 20_000,
-                description:
-                  'Threshold above which truncated tool outputs will be summarized by an LLM.',
-                showInDialog: false,
-              },
-            },
-          },
-          outputMasking: {
-            type: 'object',
-            label: 'Tool Output Masking',
-            category: 'Context Management',
-            requiresRestart: true,
-            ignoreInDocs: false,
-            default: {},
-            description:
-              'Advanced settings for tool output masking to manage context window efficiency.',
-            showInDialog: false,
-            properties: {
-              protectionThresholdTokens: {
-                type: 'number',
-                label: 'Tool Protection Threshold (Tokens)',
-                category: 'Context Management',
-                requiresRestart: true,
-                default: 50_000,
-                description:
-                  'Minimum number of tokens to protect from masking (most recent tool outputs).',
-                showInDialog: false,
-              },
-              minPrunableThresholdTokens: {
-                type: 'number',
-                label: 'Min Prunable Tokens Threshold',
-                category: 'Context Management',
-                requiresRestart: true,
-                default: 30_000,
-                description:
-                  'Minimum prunable tokens required to trigger a masking pass.',
-                showInDialog: false,
-              },
-              protectLatestTurn: {
-                type: 'boolean',
-                label: 'Protect Latest Turn',
-                category: 'Context Management',
-                requiresRestart: true,
-                default: true,
-                description:
-                  'Ensures the absolute latest turn is never masked, regardless of token count.',
-                showInDialog: false,
-              },
-            },
-          },
-        },
       },
     },
   },
@@ -1932,53 +1726,6 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
   string,
   SettingsJsonSchemaDefinition
 > = {
-  TelemetrySettings: {
-    type: 'object',
-    description: 'Telemetry configuration for langvis CLI.',
-    additionalProperties: false,
-    properties: {
-      enabled: {
-        type: 'boolean',
-        description: 'Enables telemetry emission.',
-      },
-      target: {
-        type: 'string',
-        description:
-          'Telemetry destination (for example `stderr`, `stdout`, or `otlp`).',
-      },
-      otlpEndpoint: {
-        type: 'string',
-        description: 'Endpoint for OTLP exporters.',
-      },
-      otlpProtocol: {
-        type: 'string',
-        description: 'Protocol for OTLP exporters.',
-        enum: ['grpc', 'http'],
-      },
-      traces: {
-        type: 'boolean',
-        description:
-          'Whether detailed traces with large attributes are captured.',
-      },
-      logPrompts: {
-        type: 'boolean',
-        description: 'Whether prompts are logged in telemetry payloads.',
-      },
-      outfile: {
-        type: 'string',
-        description: 'File path for writing telemetry output.',
-      },
-      useCollector: {
-        type: 'boolean',
-        description: 'Whether to forward telemetry to an OTLP collector.',
-      },
-      useCliAuth: {
-        type: 'boolean',
-        description:
-          'Whether to use CLI authentication for telemetry (only for in-process exporters).',
-      },
-    },
-  },
   BugCommandSettings: {
     type: 'object',
     description: 'Configuration for the bug report helper command.',

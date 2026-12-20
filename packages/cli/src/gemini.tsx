@@ -59,7 +59,7 @@ import {
   registerCleanup,
   registerSyncCleanup,
   runExitCleanup,
-  registerTelemetryConfig,
+  registerConfigForDispose,
   setupSignalHandlers,
 } from './utils/cleanup.js';
 import {
@@ -434,8 +434,8 @@ export async function main() {
     // access to the project identifier.
     await config.storage.initialize();
 
-    // Register config for telemetry shutdown
-    registerTelemetryConfig(config);
+    // Register config so exit cleanup disposes it
+    registerConfigForDispose(config);
 
     // Register ConsolePatcher cleanup last to ensure logs from shutdown hooks
     // are correctly redirected to stderr (especially for non-interactive JSON output).

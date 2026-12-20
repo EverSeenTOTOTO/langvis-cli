@@ -20,8 +20,6 @@ import {
   GEMINI_MODEL_ALIAS_AUTO,
   GEMMA_4_31B_IT_MODEL,
   GEMMA_4_26B_A4B_IT_MODEL,
-  ModelSlashCommandEvent,
-  logModelSlashCommand,
   getDisplayString,
   AuthType,
   PREVIEW_GEMINI_3_1_CUSTOM_TOOLS_MODEL,
@@ -340,8 +338,6 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
       void (async () => {
         try {
           await config.setModel(model, persistMode ? false : true);
-          const event = new ModelSlashCommandEvent(model);
-          logModelSlashCommand(config, event);
           onClose();
         } catch (e) {
           setSwitchError(

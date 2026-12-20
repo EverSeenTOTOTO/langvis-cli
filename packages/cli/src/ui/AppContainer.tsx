@@ -44,11 +44,8 @@ import {
   type StartupWarning,
   type Config,
   type UserFeedbackPayload,
-  type AgentDefinition,
-  getErrorMessage,
   getAllGeminiMdFilenames,
   type ResumedSessionData,
-  recordExitFail,
   debugLogger,
   isValidEditorType,
   coreEvents,
@@ -61,7 +58,6 @@ import {
   shouldEnterAlternateScreen,
   startupProfiler,
   generateSummary,
-  type AgentsDiscoveredPayload,
   buildUserSteeringHintPrompt,
   LegacyAgentProtocol,
   type InjectionSource,
@@ -128,7 +124,6 @@ import {
   QUEUE_ERROR_DISPLAY_DURATION_MS,
   EXPAND_HINT_DURATION_MS,
 } from './constants.js';
-import { NewAgentsChoice } from './components/NewAgentsNotification.js';
 import { isSlashCommand } from './utils/commandUtils.js';
 import { parseSlashCommand } from '../utils/commands.js';
 import { useTerminalTheme } from './hooks/useTerminalTheme.js';
@@ -261,7 +256,6 @@ export const AppContainer = (props: AppContainerProps) => {
     QUEUE_ERROR_DISPLAY_DURATION_MS,
   );
 
-  const [newAgents, setNewAgents] = useState<AgentDefinition[] | null>(null);
   const [constrainHeight, setConstrainHeight] = useState<boolean>(true);
   const [expandHintTrigger, triggerExpandHint] = useTimedMessage<boolean>(
     EXPAND_HINT_DURATION_MS,
@@ -316,34 +310,6 @@ export const AppContainer = (props: AppContainerProps) => {
   const closePermissionsDialog = useCallback(() => {
     setPermissionsDialogOpen(false);
     setPermissionsDialogProps(null);
-  }, []);
-
-  const [isAgentConfigDialogOpen, setIsAgentConfigDialogOpen] = useState(false);
-  const [selectedAgentName, setSelectedAgentName] = useState<
-    string | undefined
-  >();
-  const [selectedAgentDisplayName, setSelectedAgentDisplayName] = useState<
-    string | undefined
-  >();
-  const [selectedAgentDefinition, setSelectedAgentDefinition] = useState<
-    AgentDefinition | undefined
-  >();
-
-  const openAgentConfigDialog = useCallback(
-    (name: string, displayName: string, definition: AgentDefinition) => {
-      setSelectedAgentName(name);
-      setSelectedAgentDisplayName(displayName);
-      setSelectedAgentDefinition(definition);
-      setIsAgentConfigDialogOpen(true);
-    },
-    [],
-  );
-
-  const closeAgentConfigDialog = useCallback(() => {
-    setIsAgentConfigDialogOpen(false);
-    setSelectedAgentName(undefined);
-    setSelectedAgentDisplayName(undefined);
-    setSelectedAgentDefinition(undefined);
   }, []);
 
   const toggleDebugProfiler = useCallback(
@@ -424,15 +390,9 @@ export const AppContainer = (props: AppContainerProps) => {
       setSettingsNonce((prev) => prev + 1);
     };
 
-    const handleAgentsDiscovered = (payload: AgentsDiscoveredPayload) => {
-      setNewAgents(payload.agents);
-    };
-
     coreEvents.on(CoreEvent.SettingsChanged, handleSettingsChanged);
-    coreEvents.on(CoreEvent.AgentsDiscovered, handleAgentsDiscovered);
     return () => {
       coreEvents.off(CoreEvent.SettingsChanged, handleSettingsChanged);
-      coreEvents.off(CoreEvent.AgentsDiscovered, handleAgentsDiscovered);
     };
   }, [settings]);
 
@@ -606,7 +566,6 @@ export const AppContainer = (props: AppContainerProps) => {
       openSessionBrowser,
       openModelDialog,
       openVoiceModelDialog,
-      openAgentConfigDialog,
       openPermissionsDialog,
       quit: (messages: HistoryItem[]) => {
         closeThemeDialog();
@@ -631,7 +590,6 @@ export const AppContainer = (props: AppContainerProps) => {
       openSessionBrowser,
       openModelDialog,
       openVoiceModelDialog,
-      openAgentConfigDialog,
       setQuittingMessages,
       setDebugMessage,
       setCorgiMode,
@@ -1088,14 +1046,11 @@ export const AppContainer = (props: AppContainerProps) => {
 
   const handleExitRepeat = useCallback(
     (count: number) => {
-      if (count > 2) {
-        recordExitFail(config);
-      }
       if (count > 1) {
         void handleSlashCommand('/quit', undefined, undefined, false);
       }
     },
-    [config, handleSlashCommand],
+    [handleSlashCommand],
   );
 
   const { pressCount: ctrlCPressCount, handlePress: handleCtrlCPress } =
@@ -1480,11 +1435,9 @@ export const AppContainer = (props: AppContainerProps) => {
     isSettingsDialogOpen ||
     isModelDialogOpen ||
     isVoiceModelDialogOpen ||
-    isAgentConfigDialogOpen ||
     isPermissionsDialogOpen ||
     isEditorDialogOpen ||
-    isSessionBrowserOpen ||
-    !!newAgents;
+    isSessionBrowserOpen;
 
   const hasPendingToolConfirmation = useMemo(
     () => isToolAwaitingConfirmation(pendingHistoryItems),
@@ -1701,10 +1654,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isSessionBrowserOpen,
       isModelDialogOpen,
       isVoiceModelDialogOpen,
-      isAgentConfigDialogOpen,
-      selectedAgentName,
-      selectedAgentDisplayName,
-      selectedAgentDefinition,
       isPermissionsDialogOpen,
       permissionsDialogProps,
       slashCommands,
@@ -1768,7 +1717,6 @@ export const AppContainer = (props: AppContainerProps) => {
       bannerVisible,
       terminalBackgroundColor: config.getTerminalBackground(),
       settingsNonce,
-      newAgents,
       showIsExpandableHint,
       hintMode:
         config.isModelSteeringEnabled() && isToolExecuting(pendingHistoryItems),
@@ -1789,10 +1737,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isSessionBrowserOpen,
       isModelDialogOpen,
       isVoiceModelDialogOpen,
-      isAgentConfigDialogOpen,
-      selectedAgentName,
-      selectedAgentDisplayName,
-      selectedAgentDefinition,
       isPermissionsDialogOpen,
       permissionsDialogProps,
       slashCommands,
@@ -1859,7 +1803,6 @@ export const AppContainer = (props: AppContainerProps) => {
       settingsNonce,
       showIsExpandableHint,
       elicitationDialog,
-      newAgents,
     ],
   );
 
@@ -1875,8 +1818,6 @@ export const AppContainer = (props: AppContainerProps) => {
       closeModelDialog,
       openVoiceModelDialog,
       closeVoiceModelDialog,
-      openAgentConfigDialog,
-      closeAgentConfigDialog,
       openPermissionsDialog,
       closePermissionsDialog,
       vimHandleInput,
@@ -1906,26 +1847,6 @@ export const AppContainer = (props: AppContainerProps) => {
       handleRestart: async () => {
         await relaunchApp();
       },
-      handleNewAgentsSelect: async (choice: NewAgentsChoice) => {
-        if (newAgents && choice === NewAgentsChoice.ACKNOWLEDGE) {
-          const registry = config.getAgentRegistry();
-          try {
-            await Promise.all(
-              newAgents.map((agent) => registry.acknowledgeAgent(agent)),
-            );
-          } catch (error) {
-            debugLogger.error('Failed to acknowledge agents:', error);
-            historyManager.addItem(
-              {
-                type: MessageType.ERROR,
-                text: `Failed to acknowledge agents: ${getErrorMessage(error)}`,
-              },
-              Date.now(),
-            );
-          }
-        }
-        setNewAgents(null);
-      },
       getPreferredEditor,
       setVoiceModeEnabled: (value: boolean) => {
         setVoiceModeEnabled(value);
@@ -1942,8 +1863,6 @@ export const AppContainer = (props: AppContainerProps) => {
       closeModelDialog,
       openVoiceModelDialog,
       closeVoiceModelDialog,
-      openAgentConfigDialog,
-      closeAgentConfigDialog,
       openPermissionsDialog,
       closePermissionsDialog,
       vimHandleInput,
@@ -1966,9 +1885,6 @@ export const AppContainer = (props: AppContainerProps) => {
       toggleCleanUiDetailsVisible,
       revealCleanUiDetailsTemporarily,
       handleWarning,
-      newAgents,
-      config,
-      historyManager,
       getPreferredEditor,
       setVoiceModeEnabled,
     ],

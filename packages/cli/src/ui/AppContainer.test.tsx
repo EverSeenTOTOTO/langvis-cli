@@ -27,7 +27,6 @@ import {
   type StartupWarning,
   WarningPriority,
   AuthType,
-  type AgentDefinition,
   CoreToolCallStatus,
 } from '@google/gemini-cli-core';
 
@@ -2208,61 +2207,6 @@ describe('AppContainer State Management', () => {
         capturedUIActions.closeModelDialog();
       });
       expect(mockCloseModelDialog).toHaveBeenCalled();
-      unmount();
-    });
-  });
-
-  describe('Agent Configuration Dialog Integration', () => {
-    it('should initialize with dialog closed and no agent selected', async () => {
-      const { unmount } = await act(async () => renderAppContainer());
-      expect(capturedUIState.isAgentConfigDialogOpen).toBe(false);
-      expect(capturedUIState.selectedAgentName).toBeUndefined();
-      expect(capturedUIState.selectedAgentDisplayName).toBeUndefined();
-      expect(capturedUIState.selectedAgentDefinition).toBeUndefined();
-      unmount();
-    });
-
-    it('should update state when openAgentConfigDialog is called', async () => {
-      const { unmount } = await act(async () => renderAppContainer());
-
-      const agentDefinition = { name: 'test-agent' };
-      act(() => {
-        capturedUIActions.openAgentConfigDialog(
-          'test-agent',
-          'Test Agent',
-          agentDefinition as unknown as AgentDefinition,
-        );
-      });
-
-      expect(capturedUIState.isAgentConfigDialogOpen).toBe(true);
-      expect(capturedUIState.selectedAgentName).toBe('test-agent');
-      expect(capturedUIState.selectedAgentDisplayName).toBe('Test Agent');
-      expect(capturedUIState.selectedAgentDefinition).toEqual(agentDefinition);
-      unmount();
-    });
-
-    it('should clear state when closeAgentConfigDialog is called', async () => {
-      const { unmount } = await act(async () => renderAppContainer());
-
-      const agentDefinition = { name: 'test-agent' };
-      act(() => {
-        capturedUIActions.openAgentConfigDialog(
-          'test-agent',
-          'Test Agent',
-          agentDefinition as unknown as AgentDefinition,
-        );
-      });
-
-      expect(capturedUIState.isAgentConfigDialogOpen).toBe(true);
-
-      act(() => {
-        capturedUIActions.closeAgentConfigDialog();
-      });
-
-      expect(capturedUIState.isAgentConfigDialogOpen).toBe(false);
-      expect(capturedUIState.selectedAgentName).toBeUndefined();
-      expect(capturedUIState.selectedAgentDisplayName).toBeUndefined();
-      expect(capturedUIState.selectedAgentDefinition).toBeUndefined();
       unmount();
     });
   });

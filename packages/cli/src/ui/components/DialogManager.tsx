@@ -21,8 +21,6 @@ import { useUIActions } from '../contexts/UIActionsContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { type UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
-import { NewAgentsNotification } from './NewAgentsNotification.js';
-import { AgentConfigDialog } from './AgentConfigDialog.js';
 
 interface DialogManagerProps {
   addItem: UseHistoryManagerReturn['addItem'];
@@ -46,14 +44,6 @@ export const DialogManager = ({
     terminalWidth: uiTerminalWidth,
   } = uiState;
 
-  if (uiState.newAgents) {
-    return (
-      <NewAgentsNotification
-        agents={uiState.newAgents}
-        onSelect={uiActions.handleNewAgentsSelect}
-      />
-    );
-  }
   if (uiState.isFolderTrustDialogOpen) {
     return (
       <FolderTrustDialog
@@ -123,32 +113,6 @@ export const DialogManager = ({
   }
   if (uiState.isVoiceModelDialogOpen) {
     return <VoiceModelDialog onClose={uiActions.closeVoiceModelDialog} />;
-  }
-  if (
-    uiState.isAgentConfigDialogOpen &&
-    uiState.selectedAgentName &&
-    uiState.selectedAgentDisplayName &&
-    uiState.selectedAgentDefinition
-  ) {
-    return (
-      <Box flexDirection="column">
-        <AgentConfigDialog
-          agentName={uiState.selectedAgentName}
-          displayName={uiState.selectedAgentDisplayName}
-          definition={uiState.selectedAgentDefinition}
-          settings={settings}
-          availableTerminalHeight={terminalHeight - staticExtraHeight}
-          onClose={uiActions.closeAgentConfigDialog}
-          onSave={async () => {
-            // Reload agent registry to pick up changes
-            const agentRegistry = config?.getAgentRegistry();
-            if (agentRegistry) {
-              await agentRegistry.reload();
-            }
-          }}
-        />
-      </Box>
-    );
   }
   if (uiState.isEditorDialogOpen) {
     return (

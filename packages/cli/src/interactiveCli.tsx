@@ -25,7 +25,6 @@ import {
   disableLineWrapping,
   enableLineWrapping,
   shouldEnterAlternateScreen,
-  recordSlowRender,
   writeToStdout,
   getVersion,
   debugLogger,
@@ -48,8 +47,6 @@ import { TerminalProvider } from './ui/contexts/TerminalContext.js';
 import { OverflowProvider } from './ui/contexts/OverflowContext.js';
 import { profiler } from './ui/components/DebugProfiler.js';
 import { initializeConsoleStore } from './ui/hooks/useConsoleMessages.js';
-
-const SLOW_RENDER_MS = 200;
 
 export async function startInteractiveUI(
   config: Config,
@@ -147,10 +144,7 @@ export async function startInteractiveUI(
       stdin: process.stdin,
       exitOnCtrlC: false,
       isScreenReaderEnabled: config.getScreenReader(),
-      onRender: ({ renderTime }: { renderTime: number }) => {
-        if (renderTime > SLOW_RENDER_MS) {
-          recordSlowRender(config, Math.round(renderTime));
-        }
+      onRender: () => {
         profiler.reportFrameRendered();
       },
       standardReactLayoutTiming:

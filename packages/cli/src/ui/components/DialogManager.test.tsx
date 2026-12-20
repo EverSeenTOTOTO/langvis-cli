@@ -31,10 +31,6 @@ vi.mock('./PermissionsModifyTrustDialog.js', () => ({
 vi.mock('./ModelDialog.js', () => ({
   ModelDialog: () => <Text>ModelDialog</Text>,
 }));
-vi.mock('./AgentConfigDialog.js', () => ({
-  AgentConfigDialog: () => <Text>AgentConfigDialog</Text>,
-}));
-
 describe('DialogManager', () => {
   const defaultProps = {
     addItem: vi.fn(),
@@ -54,7 +50,6 @@ describe('DialogManager', () => {
     isModelDialogOpen: false,
     isEditorDialogOpen: false,
     isPermissionsDialogOpen: false,
-    isAgentConfigDialogOpen: false,
     selectedAgentName: undefined,
     selectedAgentDisplayName: undefined,
     selectedAgentDefinition: undefined,
@@ -80,23 +75,6 @@ describe('DialogManager', () => {
     [{ isModelDialogOpen: true }, 'ModelDialog'],
     [{ isEditorDialogOpen: true }, 'EditorSettingsDialog'],
     [{ isPermissionsDialogOpen: true }, 'PermissionsModifyTrustDialog'],
-    [
-      {
-        isAgentConfigDialogOpen: true,
-        selectedAgentName: 'test-agent',
-        selectedAgentDisplayName: 'Test Agent',
-        selectedAgentDefinition: {
-          name: 'test-agent',
-          kind: 'local',
-          description: 'Test agent',
-          inputConfig: { inputSchema: {} },
-          promptConfig: { systemPrompt: 'test' },
-          modelConfig: { model: 'inherit' },
-          runConfig: { maxTimeMinutes: 5 },
-        },
-      },
-      'AgentConfigDialog',
-    ],
   ];
 
   it.each(testCases)(

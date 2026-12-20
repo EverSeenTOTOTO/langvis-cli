@@ -147,7 +147,7 @@ vi.mock('./utils/cleanup.js', async (importOriginal) => {
     removeCleanup: vi.fn(),
     registerSyncCleanup: vi.fn(),
     removeSyncCleanup: vi.fn(),
-    registerTelemetryConfig: vi.fn(),
+    registerConfigForDispose: vi.fn(),
     runExitCleanup: vi.fn().mockResolvedValue(undefined),
   };
 });

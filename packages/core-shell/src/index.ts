@@ -114,8 +114,6 @@ export * from './tools/grep-utils.js';
 export * from './tools/memoryTool.js';
 export * from './tools/definitions/base-declarations.js';
 export * from './agents/types.js';
-export * from './agents/registry.js';
-export * from './agents/agentLoader.js';
 export type {
   AgentProtocol,
   AgentEvent,
@@ -145,9 +143,6 @@ export * from './services/memoryService.js';
 export * from './services/memoryPatchUtils.js';
 export * from './services/sessionSummaryUtils.js';
 export * from './services/sessionScratchpadUtils.js';
-export * from './services/keychainService.js';
-export * from './services/keychainTypes.js';
-export * from './services/fileKeychain.js';
 export { Storage } from './config/storage.js';
 export * from './config/projectRegistry.js';
 export * from './config/storageMigration.js';
@@ -155,22 +150,16 @@ export * from './config/injectionService.js';
 export * from './resources/resource-registry.js';
 export * from './skills/skillLoader.js';
 export * from './skills/skillManager.js';
-export {
-  DEFAULT_TOOL_PROTECTION_THRESHOLD,
-  DEFAULT_MIN_PRUNABLE_TOKENS_THRESHOLD,
-  DEFAULT_PROTECT_LATEST_TURN,
-} from './context/toolOutputMaskingService.js';
-export * from './context/types.js';
 export * from './availability/modelAvailabilityService.js';
 export * from './availability/modelPolicy.js';
 export * from './voice/audioRecorder.js';
 export * from './voice/transcriptionFactory.js';
 export * from './voice/transcriptionProvider.js';
 export * from './voice/whisperModelManager.js';
-export * from './telemetry/index.js';
 export * from './telemetry/startupProfiler.js';
-export * from './telemetry/constants.js';
 export * from './telemetry/tool-call-decision.js';
+export * from './telemetry/llmRole.js';
+export * from './telemetry/uiTelemetry.js';
 export * from './code_assist/admin/admin_controls.js';
 export * from './tools/read-many-files.js';
 export * from './tools/glob.js';
@@ -182,7 +171,6 @@ export * from './utils/tool-visibility.js';
 export * from './utils/testUtils.js';
 export * from './core/agentChatHistory.js';
 export * from './utils/constants.js';
-export * from './telemetry/telemetry-utils.js';
 export * from './utils/language-detection.js';
 export type { Content, Part, FunctionCall } from '@google/genai';
 
