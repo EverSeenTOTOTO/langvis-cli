@@ -4,39 +4,39 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import {
-  createUserContent,
-  type Content,
-  type PartListUnion,
-  type GenerateContentResponse,
-  type FunctionCall,
-  type FunctionDeclaration,
-  type FinishReason,
-  type GenerateContentResponseUsageMetadata,
+import type {
+  FinishReason,
+  FunctionDeclaration,
+  GenerateContentResponseUsageMetadata,
 } from '@google/genai';
 import type {
   ToolCallConfirmationDetails,
   ToolResult,
 } from '../tools/tools.js';
-import { getResponseText } from '../utils/partUtils.js';
-import { reportError } from '../utils/errorReporting.js';
-import { ragLogger, type RagSnippet } from '../utils/ragLogger.js';
-import {
-  getErrorMessage,
-  UnauthorizedError,
-  toFriendlyError,
-} from '../utils/errors.js';
-import { InvalidStreamError, type GeminiChat } from './geminiChat.js';
-import { parseThought, type ThoughtSummary } from '../utils/thoughtUtils.js';
-import type { ModelConfigKey } from '../services/modelConfigService.js';
-import { getCitations } from '../utils/generateContentResponseUtilities.js';
-import { LlmRole } from '../telemetry/types.js';
-import { populateToolDisplay } from '../agent/tool-display-utils.js';
-
-import {
-  type ToolCallRequestInfo,
-  type ToolCallResponseInfo,
+import type { ThoughtSummary } from '../utils/thoughtUtils.js';
+import type {
+  ToolCallRequestInfo,
+  ToolCallResponseInfo,
 } from '../scheduler/types.js';
+
+export class InvalidStreamError extends Error {
+  readonly type:
+    | 'NO_FINISH_REASON'
+    | 'NO_RESPONSE_TEXT'
+    | 'MALFORMED_FUNCTION_CALL'
+    | 'UNEXPECTED_TOOL_CALL'
+    | 'MAX_TOKENS_EXCEEDED'
+    | 'SAFETY_BLOCKED'
+    | 'RECITATION_BLOCKED'
+    | 'OTHER_BLOCKED'
+    | 'THINKING_ONLY_RESPONSE';
+
+  constructor(message: string, type: InvalidStreamError['type']) {
+    super(message);
+    this.name = 'InvalidStreamError';
+    this.type = type;
+  }
+}
 
 export interface ServerTool {
   name: string;
@@ -251,292 +251,3 @@ export type ServerGeminiStreamEvent =
   | ServerGeminiAgentExecutionBlockedEvent;
 
 // A turn manages the agentic loop turn within the server context.
-export class Turn {
-  private callCounter = 0;
-
-  readonly pendingToolCalls: ToolCallRequestInfo[] = [];
-  private debugResponses: GenerateContentResponse[] = [];
-  private pendingCitations = new Set<string>();
-  private cachedResponseText: string | undefined = undefined;
-  finishReason: FinishReason | undefined = undefined;
-  private hasLoggedRagTrace = false;
-
-  constructor(
-    private readonly chat: GeminiChat,
-    private readonly prompt_id: string,
-  ) {}
-
-  // The run method yields simpler events suitable for server logic
-  async *run(
-    modelConfigKey: ModelConfigKey,
-    req: PartListUnion,
-    signal: AbortSignal,
-    options: {
-      displayContent?: PartListUnion;
-      role?: LlmRole;
-      apiHistoryOverride?: Content[];
-    } = {},
-  ): AsyncGenerator<ServerGeminiStreamEvent> {
-    const { displayContent, role = LlmRole.MAIN, apiHistoryOverride } = options;
-    try {
-      // Note: This assumes `sendMessageStream` yields events like
-      // { type: StreamEventType.RETRY } or { type: StreamEventType.CHUNK, value: GenerateContentResponse }
-      const responseStream = await this.chat.sendMessageStream(
-        modelConfigKey,
-        req,
-        this.prompt_id,
-        signal,
-        role,
-        displayContent,
-        apiHistoryOverride,
-      );
-
-      for await (const streamEvent of responseStream) {
-        if (signal?.aborted) {
-          yield { type: GeminiEventType.UserCancelled };
-          return;
-        }
-
-        // Handle the new RETRY event
-        if (streamEvent.type === 'retry') {
-          yield { type: GeminiEventType.Retry };
-          continue; // Skip to the next event in the stream
-        }
-
-        if (streamEvent.type === 'agent_execution_stopped') {
-          yield {
-            type: GeminiEventType.AgentExecutionStopped,
-            value: { reason: streamEvent.reason },
-          };
-          return;
-        }
-
-        if (streamEvent.type === 'agent_execution_blocked') {
-          yield {
-            type: GeminiEventType.AgentExecutionBlocked,
-            value: { reason: streamEvent.reason },
-          };
-          continue;
-        }
-
-        // Assuming other events are chunks with a `value` property
-        const resp = streamEvent.value;
-        if (!resp) continue; // Skip if there's no response body
-
-        // Log RAG trace if enabled (only once per turn to avoid log bloat on streams)
-        if (
-          !this.hasLoggedRagTrace &&
-          this.chat.context.config.getLogRagSnippets?.()
-        ) {
-          let ragStatus: string | undefined;
-          let snippets: RagSnippet[] | undefined;
-
-          if (
-            typeof resp === 'object' &&
-            resp !== null &&
-            'metadata' in resp &&
-            typeof resp.metadata === 'object' &&
-            resp.metadata !== null
-          ) {
-            const metadata = resp.metadata as {
-              ragStatus?: string;
-              snippets?: RagSnippet[];
-            };
-            ragStatus = metadata.ragStatus;
-            snippets = metadata.snippets;
-          }
-
-          if (ragStatus || snippets) {
-            ragLogger.log({
-              sessionId: this.chat.context.config.getSessionId(),
-              ragStatus: ragStatus ?? 'UNKNOWN',
-              snippets: snippets ?? [],
-            });
-            this.hasLoggedRagTrace = true;
-          }
-        }
-
-        this.debugResponses.push(resp);
-
-        const traceId = resp.responseId;
-
-        const parts = resp.candidates?.[0]?.content?.parts ?? [];
-        for (const part of parts) {
-          if (part.thought) {
-            const thought = parseThought(part.text ?? '');
-            yield {
-              type: GeminiEventType.Thought,
-              value: thought,
-              traceId,
-            };
-          }
-        }
-
-        const text = getResponseText(resp);
-        if (text) {
-          yield { type: GeminiEventType.Content, value: text, traceId };
-        }
-
-        // Handle function calls (requesting tool execution)
-        const functionCalls = resp.functionCalls ?? [];
-        for (const fnCall of functionCalls) {
-          const event = this.handlePendingFunctionCall(fnCall, traceId);
-          if (event) {
-            yield event;
-          }
-        }
-
-        for (const citation of getCitations(resp)) {
-          this.pendingCitations.add(citation);
-        }
-
-        // Check if response was truncated or stopped for various reasons
-        const finishReason = resp.candidates?.[0]?.finishReason;
-
-        // This is the key change: Only yield 'Finished' if there is a finishReason.
-        if (finishReason) {
-          if (this.pendingCitations.size > 0) {
-            yield {
-              type: GeminiEventType.Citation,
-              value: `Citations:\n${[...this.pendingCitations].sort().join('\n')}`,
-            };
-            this.pendingCitations.clear();
-          }
-
-          this.finishReason = finishReason;
-          yield {
-            type: GeminiEventType.Finished,
-            value: {
-              reason: finishReason,
-              usageMetadata: resp.usageMetadata,
-            },
-          };
-        }
-      }
-    } catch (e) {
-      if (signal.aborted) {
-        yield { type: GeminiEventType.UserCancelled };
-        // Regular cancellation error, fail gracefully.
-        return;
-      }
-
-      if (e instanceof InvalidStreamError) {
-        yield {
-          type: GeminiEventType.InvalidStream,
-          value: {
-            type: e.type,
-            message: e.message,
-          },
-        };
-        return;
-      }
-
-      const error = toFriendlyError(e);
-      if (error instanceof UnauthorizedError) {
-        throw error;
-      }
-
-      const contextForReport = [
-        ...this.chat.getHistory(/*curated*/ true),
-        createUserContent(req),
-      ];
-      await reportError(
-        error,
-        'Error when talking to Gemini API',
-        contextForReport,
-        'Turn.run-sendMessageStream',
-      );
-      const status =
-        typeof error === 'object' &&
-        error !== null &&
-        'status' in error &&
-        typeof (error as { status: unknown }).status === 'number'
-          ? // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-            (error as { status: number }).status
-          : undefined;
-      const structuredError: StructuredError = {
-        message: getErrorMessage(error),
-        status,
-      };
-      await this.chat.maybeIncludeSchemaDepthContext(structuredError);
-      yield { type: GeminiEventType.Error, value: { error: structuredError } };
-      return;
-    }
-  }
-
-  private handlePendingFunctionCall(
-    fnCall: FunctionCall,
-    traceId?: string,
-  ): ServerGeminiStreamEvent | null {
-    const name = fnCall.name?.trim() || 'generic_tool';
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    const args = (fnCall.args as Record<string, unknown>) || {};
-    const rawCallId =
-      fnCall.id ??
-      (this.chat.context.config.isContextManagementEnabled()
-        ? `synth_${this.prompt_id}_${Date.now()}_${this.callCounter++}`
-        : `${name}_${Date.now()}_${this.callCounter++}`);
-
-    const callId = rawCallId.startsWith(`${name}__`)
-      ? rawCallId
-      : `${name}__${rawCallId}`;
-
-    // Mutate the function call object ID so that history consolidation inherits it
-    fnCall.id = callId;
-
-    const tool = this.chat.loopContext.toolRegistry.getTool(name);
-    let display;
-    if (tool) {
-      let invocation;
-      try {
-        invocation = tool.build(args);
-      } catch {
-        // Ignore build errors for request display purposes
-      }
-      display = populateToolDisplay({
-        name,
-        invocation,
-        displayName: tool.displayName,
-      });
-
-      // Fallback to static description if invocation failed or didn't provide one
-      if (!display.description) {
-        display.description = tool.description;
-      }
-    }
-
-    const toolCallRequest: ToolCallRequestInfo = {
-      callId,
-      name,
-      args,
-      display,
-      isClientInitiated: false,
-      prompt_id: this.prompt_id,
-      traceId,
-    };
-
-    this.pendingToolCalls.push(toolCallRequest);
-
-    // Yield a request for the tool call, not the pending/confirming status
-    return { type: GeminiEventType.ToolCallRequest, value: toolCallRequest };
-  }
-
-  getDebugResponses(): GenerateContentResponse[] {
-    return this.debugResponses;
-  }
-
-  /**
-   * Get the concatenated response text from all responses in this turn.
-   * This extracts and joins all text content from the model's responses.
-   * The result is cached since this is called multiple times per turn.
-   */
-  getResponseText(): string {
-    if (this.cachedResponseText === undefined) {
-      this.cachedResponseText = this.debugResponses
-        .map((response) => getResponseText(response))
-        .filter((text): text is string => text !== null)
-        .join(' ');
-    }
-    return this.cachedResponseText;
-  }
-}

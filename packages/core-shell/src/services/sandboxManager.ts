@@ -452,5 +452,3 @@ export async function resolveSandboxPaths(
     ...gitWorktree,
   };
 }
-
-export { createSandboxManager } from './sandboxManagerFactory.js';

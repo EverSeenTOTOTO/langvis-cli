@@ -318,13 +318,6 @@ export class AppRig {
         gcConfig.getSessionId(),
       );
       gcConfig.contentGeneratorConfig = newContentGeneratorConfig;
-
-      // Initialize BaseLlmClient now that the ContentGenerator is available
-      const { BaseLlmClient } = await import('@google/gemini-cli-core');
-      gcConfig.baseLlmClient = new BaseLlmClient(
-        gcConfig.contentGenerator,
-        this.config!,
-      );
     };
   }
 

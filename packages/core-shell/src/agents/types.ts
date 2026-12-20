@@ -14,11 +14,11 @@ import { type z } from 'zod';
 import type { ModelConfig } from '../services/modelConfigService.js';
 import type { AnySchema } from 'ajv';
 // a2a 关闭：AgentCard 以最小本地形状代替（仅取 url 字段做解析）。
- 
+
 type AgentCard = { url?: string; [key: string]: unknown };
 import type { A2AAuthConfig } from './auth-provider/types.js';
 import type { MCPServerConfig } from '../config/config.js';
-import type { GeminiChat } from '../core/geminiChat.js';
+import type { GeminiChat } from '../core/client.js';
 
 /**
  * Describes the possible termination modes for an agent.

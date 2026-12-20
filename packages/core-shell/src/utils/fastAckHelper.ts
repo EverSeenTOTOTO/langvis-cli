@@ -4,12 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { GenerateContentResponse } from '@google/genai';
 import { LlmRole } from '../telemetry/llmRole.js';
-import type { BaseLlmClient } from '../core/baseLlmClient.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';
 import { debugLogger } from './debugLogger.js';
 import { getResponseText } from './partUtils.js';
 import { getErrorMessage } from './errors.js';
+
+// langvis：本地没有 LLM 客户端，这里只描述“能发一次生成请求”的最小形状。
+type SteeringLlmClient = {
+  generateContent(...args: unknown[]): Promise<GenerateContentResponse>;
+};
 
 export const DEFAULT_FAST_ACK_MODEL_CONFIG_KEY: ModelConfigKey = {
   model: 'fast-ack-helper',
@@ -111,7 +116,7 @@ function buildSteeringFallbackMessage(hintText: string): string {
 }
 
 export async function generateSteeringAckMessage(
-  llmClient: BaseLlmClient,
+  llmClient: SteeringLlmClient,
   hintText: string,
 ): Promise<string> {
   const fallbackText = buildSteeringFallbackMessage(hintText);
@@ -164,7 +169,7 @@ export function truncateFastAckInput(
 }
 
 export async function generateFastAckText(
-  llmClient: BaseLlmClient,
+  llmClient: SteeringLlmClient,
   options: GenerateFastAckTextOptions,
 ): Promise<string> {
   const {

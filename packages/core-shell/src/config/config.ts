@@ -20,7 +20,6 @@ import { PolicyEngine } from '../policy/policy-engine.js';
 import { ApprovalMode } from '../policy/types.js';
 import { coreEvents } from '../utils/events.js';
 import { GeminiClient } from '../core/client.js';
-import type { BaseLlmClient } from '../core/baseLlmClient.js';
 import { ToolRegistry } from '../tools/tool-registry.js';
 import { PromptRegistry } from '../prompts/prompt-registry.js';
 import { ResourceRegistry } from '../resources/resource-registry.js';
@@ -34,14 +33,14 @@ import {
   StandardFileSystemService,
   type FileSystemService,
 } from '../services/fileSystemService.js';
-import {
-  NoopSandboxManager,
-  type SandboxManager,
-} from '../services/sandboxManager.js';
 import type {
   ShellExecutionConfig,
   ShellOutputEvent,
 } from '../services/shellExecutionService.js';
+import {
+  NoopSandboxManager,
+  type SandboxManager,
+} from '../services/sandboxManager.js';
 import { InjectionService } from './injectionService.js';
 import { TelemetryTarget } from '../telemetry/index.js';
 import { OutputFormat } from '../output/types.js';
@@ -86,7 +85,6 @@ import type {
   VertexAiRoutingConfig,
   ContentGenerator,
 } from '../core/contentGenerator.js';
-import { ModelAvailabilityService } from '../availability/modelAvailabilityService.js';
 import {
   getLangvisModelDefinitions,
   getLangvisConversationRecord,
@@ -656,7 +654,6 @@ export class Config {
   private _resourceRegistry?: ResourceRegistry;
   private _messageBus?: MessageBus;
   private _geminiClient?: GeminiClient;
-  private _baseLlmClient?: BaseLlmClient;
   private policyEngine?: PolicyEngine;
   private fileSystemService?: FileSystemService;
   private fileDiscoveryService?: FileDiscoveryService;
@@ -691,7 +688,6 @@ export class Config {
       },
     },
   };
-  private readonly modelAvailabilityService: ModelAvailabilityService;
   private experiments?: Experiments;
 
   readonly storage: Storage;
@@ -820,7 +816,6 @@ export class Config {
         modelDefinitions: getLangvisModelDefinitions(),
       },
     );
-    this.modelAvailabilityService = new ModelAvailabilityService();
     this.fileExclusions = new FileExclusions(this);
     this.env = params.env;
     this.experiments = params.experiments;
@@ -1776,10 +1771,6 @@ export class Config {
     return undefined;
   }
 
-  getBaseLlmClient(): BaseLlmClient | undefined {
-    return this._baseLlmClient;
-  }
-
   getLocalLiteRtLmClient(): undefined {
     return undefined;
   }
@@ -2001,10 +1992,6 @@ export class Config {
 
   hasGemini35FlashGAAccess(): boolean {
     return false;
-  }
-
-  getModelAvailabilityService(): ModelAvailabilityService {
-    return this.modelAvailabilityService;
   }
 
   getProjectHash(): string {
