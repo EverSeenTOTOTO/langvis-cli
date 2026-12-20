@@ -10,9 +10,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { Text } from 'ink';
 import { type UIState } from '../contexts/UIStateContext.js';
 // Mock child components
-vi.mock('./LoopDetectionConfirmation.js', () => ({
-  LoopDetectionConfirmation: () => <Text>LoopDetectionConfirmation</Text>,
-}));
 vi.mock('./FolderTrustDialog.js', () => ({
   FolderTrustDialog: () => <Text>FolderTrustDialog</Text>,
 }));
@@ -50,7 +47,6 @@ describe('DialogManager', () => {
     staticExtraHeight: 0,
     terminalWidth: 80,
     isFolderTrustDialogOpen: false,
-    loopDetectionConfirmationRequest: null,
     confirmationRequest: null,
     consentRequest: null,
     isThemeDialogOpen: false,
@@ -75,10 +71,6 @@ describe('DialogManager', () => {
 
   const testCases: Array<[Partial<UIState>, string]> = [
     [{ isFolderTrustDialogOpen: true }, 'FolderTrustDialog'],
-    [
-      { loopDetectionConfirmationRequest: { onComplete: vi.fn() } },
-      'LoopDetectionConfirmation',
-    ],
     [
       { commandConfirmationRequest: { prompt: 'foo', onConfirm: vi.fn() } },
       'ConsentPrompt',

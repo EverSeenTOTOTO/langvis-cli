@@ -10,7 +10,6 @@ import * as path from 'node:path';
 import {
   DEFAULT_FILE_FILTERING_OPTIONS,
   OutputFormat,
-  ASK_USER_TOOL_NAME,
   debugLogger,
   ApprovalMode,
 } from '@google/gemini-cli-core';
@@ -125,17 +124,6 @@ vi.mock('@google/gemini-cli-core', async () => {
       respectGeminiIgnore: true,
       customIgnoreFilePaths: [],
     },
-    createPolicyEngineConfig: vi.fn(
-      async (_settings, approvalMode, _workspacePoliciesDir, interactive) => ({
-        rules: [],
-        checkers: [],
-        defaultDecision: interactive
-          ? ServerConfig.PolicyDecision.ASK_USER
-          : ServerConfig.PolicyDecision.DENY,
-        approvalMode: approvalMode ?? ServerConfig.ApprovalMode.DEFAULT,
-        nonInteractive: !interactive,
-      }),
-    ),
     getAdminErrorMessage: vi.fn(
       (_feature) =>
         `YOLO mode is disabled by your administrator. To enable it, please request an update to the settings at: https://goo.gle/manage-gemini-cli`,
@@ -1901,89 +1889,6 @@ describe('parseArguments with positional prompt', () => {
     process.argv = ['node', 'script.js', '--prompt', 'test prompt'];
     const argv = await parseArguments(createTestMergedSettings());
     expect(argv.prompt).toBe('test prompt');
-  });
-});
-
-describe('Policy Engine Integration in loadCliConfig', () => {
-  beforeEach(() => {
-    vi.resetAllMocks();
-    vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
-    vi.stubEnv('GEMINI_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.restoreAllMocks();
-  });
-
-  it('should pass merged allowed tools from CLI and settings to createPolicyEngineConfig', async () => {
-    process.argv = ['node', 'script.js', '--allowed-tools', 'cli-tool'];
-    const settings = createTestMergedSettings({
-      tools: { allowed: ['settings-tool'] },
-    });
-    const argv = await parseArguments(createTestMergedSettings());
-
-    await loadCliConfig(settings, 'test-session', argv);
-
-    expect(ServerConfig.createPolicyEngineConfig).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tools: expect.objectContaining({
-          allowed: expect.arrayContaining(['cli-tool']),
-        }),
-      }),
-      expect.anything(),
-      undefined,
-      expect.anything(),
-    );
-  });
-
-  it('should pass merged exclude tools from CLI logic and settings to createPolicyEngineConfig', async () => {
-    process.stdin.isTTY = false; // Non-interactive to trigger default excludes
-    process.argv = ['node', 'script.js', '-p', 'test'];
-    const settings = createTestMergedSettings({
-      tools: { exclude: ['settings-exclude'] },
-    });
-    const argv = await parseArguments(createTestMergedSettings());
-
-    await loadCliConfig(settings, 'test-session', argv);
-
-    // In non-interactive mode, only ask_user is excluded by default
-    expect(ServerConfig.createPolicyEngineConfig).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tools: expect.objectContaining({
-          exclude: expect.arrayContaining([ASK_USER_TOOL_NAME]),
-        }),
-      }),
-      expect.anything(),
-      undefined,
-      expect.anything(),
-    );
-  });
-
-  it('should pass user-provided policy paths from --policy flag to createPolicyEngineConfig', async () => {
-    process.argv = [
-      'node',
-      'script.js',
-      '--policy',
-      '/path/to/policy1.toml,/path/to/policy2.toml',
-    ];
-    const settings = createTestMergedSettings();
-    const argv = await parseArguments(settings);
-
-    await loadCliConfig(settings, 'test-session', argv);
-
-    expect(ServerConfig.createPolicyEngineConfig).toHaveBeenCalledWith(
-      expect.objectContaining({
-        policyPaths: [
-          path.normalize('/path/to/policy1.toml'),
-          path.normalize('/path/to/policy2.toml'),
-        ],
-      }),
-      expect.anything(),
-      undefined,
-      expect.anything(),
-    );
   });
 });
 

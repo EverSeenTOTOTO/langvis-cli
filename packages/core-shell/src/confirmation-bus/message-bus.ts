@@ -6,7 +6,6 @@
 
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import type { PolicyEngine } from '../policy/policy-engine.js';
 import { PolicyDecision } from '../policy/types.js';
 import { MessageBusType, type Message } from './types.js';
 import { safeJsonStringify } from '../utils/safeJsonStringify.js';
@@ -19,7 +18,6 @@ export class MessageBus extends EventEmitter {
   >();
 
   constructor(
-    private readonly policyEngine: PolicyEngine,
     private readonly debug = false,
     private readonly isTrusted = true,
   ) {
@@ -50,7 +48,7 @@ export class MessageBus extends EventEmitter {
    * Derived buses are untrusted.
    */
   derive(subagentName: string): MessageBus {
-    const bus = new MessageBus(this.policyEngine, this.debug, false);
+    const bus = new MessageBus(this.debug, false);
 
     bus.publish = async (message: Message) => {
       if (message.type === MessageBusType.TOOL_CONFIRMATION_REQUEST) {
@@ -102,17 +100,10 @@ export class MessageBus extends EventEmitter {
       }
 
       if (message.type === MessageBusType.TOOL_CONFIRMATION_REQUEST) {
-        const { decision: policyDecision } = await this.policyEngine.check(
-          message.toolCall,
-          message.serverName,
-          message.toolAnnotations,
-          message.subagent,
-        );
-
-        // Only trust forcedDecision if it comes from a trusted bus
+        // 没有策略引擎：除可信总线的 forcedDecision 外，一律问用户（上游默认档的行为）。
         const decision =
           (this.isTrusted ? message.forcedDecision : undefined) ??
-          policyDecision;
+          PolicyDecision.ASK_USER;
 
         switch (decision) {
           case PolicyDecision.ALLOW:

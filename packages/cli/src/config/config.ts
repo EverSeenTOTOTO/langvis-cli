@@ -38,7 +38,6 @@ import {
   type OutputFormat,
 } from '@google/gemini-cli-core';
 import {
-  type Settings,
   type MergedSettings,
   saveModelChange,
   loadSettings,
@@ -52,10 +51,6 @@ import { isRecord } from '../utils/settingsUtils.js';
 import { RESUME_LATEST } from '../utils/sessionUtils.js';
 
 import { isWorkspaceTrusted } from './trustedFolders.js';
-import {
-  createPolicyEngineConfig,
-  resolveWorkspacePolicyState,
-} from './policy.js';
 import { runExitCleanup } from '../utils/cleanup.js';
 
 export interface CliArgs {
@@ -736,36 +731,6 @@ export async function loadCliConfig(
 
   const excludeTools = mergeExcludeTools(settings, extraExcludes);
 
-  // Create a settings object that includes CLI overrides for policy generation
-  const effectiveSettings: Settings = {
-    ...settings,
-    tools: {
-      ...settings.tools,
-      allowed: allowedTools,
-      exclude: excludeTools,
-    },
-    policyPaths: (argv.policy ?? settings.policyPaths)?.map((p) =>
-      resolvePath(p),
-    ),
-    adminPolicyPaths: (argv.adminPolicy ?? settings.adminPolicyPaths)?.map(
-      (p) => resolvePath(p),
-    ),
-  };
-
-  const { workspacePoliciesDir, policyUpdateConfirmationRequest } =
-    await resolveWorkspacePolicyState({
-      cwd,
-      trustedFolder,
-      interactive,
-    });
-
-  const policyEngineConfig = await createPolicyEngineConfig(
-    effectiveSettings,
-    approvalMode,
-    workspacePoliciesDir,
-    interactive,
-  );
-
   const defaultModel = GEMINI_MODEL_ALIAS_AUTO;
   const rawModel =
     argv.model || process.env['GEMINI_MODEL'] || settings.model?.name;
@@ -836,8 +801,6 @@ export async function loadCliConfig(
     coreTools: settings.tools?.core || undefined,
     experimentalContextManagementConfig: profileSelector,
     allowedTools: allowedTools.length > 0 ? allowedTools : undefined,
-    policyEngineConfig,
-    policyUpdateConfirmationRequest,
     excludeTools,
     toolDiscoveryCommand: settings.tools?.discoveryCommand,
     toolCallCommand: settings.tools?.callCommand,

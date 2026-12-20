@@ -874,7 +874,6 @@ export const AppContainer = (props: AppContainerProps) => {
     pendingToolCalls,
     handleApprovalModeChange,
     activePtyId,
-    loopDetectionConfirmationRequest,
     lastOutputTime,
     backgroundTaskCount,
     isBackgroundTaskVisible,
@@ -1309,11 +1308,6 @@ export const AppContainer = (props: AppContainerProps) => {
     isRestarting,
   } = useFolderTrust(settings, setIsTrustedFolder, historyManager.addItem);
 
-  const policyUpdateConfirmationRequest =
-    config.getPolicyUpdateConfirmationRequest();
-  const [isPolicyUpdateDialogOpen, setIsPolicyUpdateDialogOpen] = useState(
-    !!policyUpdateConfirmationRequest,
-  );
   useIncludeDirsTrust(config, isTrustedFolder, historyManager, setCustomDialog);
 
   const tabFocusTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -1749,11 +1743,9 @@ export const AppContainer = (props: AppContainerProps) => {
 
   const dialogsVisible =
     isFolderTrustDialogOpen ||
-    isPolicyUpdateDialogOpen ||
     !!commandConfirmationRequest ||
     !!permissionConfirmationRequest ||
     !!customDialog ||
-    !!loopDetectionConfirmationRequest ||
     isThemeDialogOpen ||
     isSettingsDialogOpen ||
     isModelDialogOpen ||
@@ -1769,13 +1761,9 @@ export const AppContainer = (props: AppContainerProps) => {
     [pendingHistoryItems],
   );
 
-  const hasLoopDetectionConfirmationRequest =
-    !!loopDetectionConfirmationRequest;
-
   const hasPendingActionRequired =
     hasPendingToolConfirmation ||
     !!commandConfirmationRequest ||
-    hasLoopDetectionConfirmationRequest ||
     !!customDialog;
 
   const loadingPhrases = settings.merged.ui.loadingPhrases;
@@ -1862,7 +1850,6 @@ export const AppContainer = (props: AppContainerProps) => {
     pendingHistoryItems,
     commandConfirmationRequest,
     permissionConfirmationRequest,
-    hasLoopDetectionConfirmationRequest,
   });
 
   const isPassiveShortcutsHelpState =
@@ -1997,7 +1984,6 @@ export const AppContainer = (props: AppContainerProps) => {
       pendingSlashCommandHistoryItems,
       commandContext,
       commandConfirmationRequest,
-      loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
       geminiMdFileCount,
       streamingState,
@@ -2009,8 +1995,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isResuming,
       isFolderTrustDialogOpen: isFolderTrustDialogOpen ?? false,
       folderDiscoveryResults,
-      isPolicyUpdateDialogOpen,
-      policyUpdateConfirmationRequest,
       isTrustedFolder,
       constrainHeight,
       showErrorDetails,
@@ -2096,7 +2080,6 @@ export const AppContainer = (props: AppContainerProps) => {
       pendingSlashCommandHistoryItems,
       commandContext,
       commandConfirmationRequest,
-      loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
       geminiMdFileCount,
       streamingState,
@@ -2108,8 +2091,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isResuming,
       isFolderTrustDialogOpen,
       folderDiscoveryResults,
-      isPolicyUpdateDialogOpen,
-      policyUpdateConfirmationRequest,
       isTrustedFolder,
       constrainHeight,
       showErrorDetails,
@@ -2189,7 +2170,6 @@ export const AppContainer = (props: AppContainerProps) => {
       setShellModeActive,
       vimHandleInput,
       handleFolderTrustSelect,
-      setIsPolicyUpdateDialogOpen,
       setConstrainHeight,
       onEscapePromptChange: handleEscapePromptChange,
       refreshStatic,
@@ -2261,7 +2241,6 @@ export const AppContainer = (props: AppContainerProps) => {
       setShellModeActive,
       vimHandleInput,
       handleFolderTrustSelect,
-      setIsPolicyUpdateDialogOpen,
       setConstrainHeight,
       handleEscapePromptChange,
       refreshStatic,

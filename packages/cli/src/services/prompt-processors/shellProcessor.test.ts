@@ -12,7 +12,6 @@ import type { Config } from '@google/gemini-cli-core';
 import {
   ApprovalMode,
   getShellConfiguration,
-  PolicyDecision,
   NoopSandboxManager,
 } from '@google/gemini-cli-core';
 import { quote } from 'shell-quote';
@@ -65,14 +64,8 @@ const SUCCESS_RESULT = {
 describe('ShellProcessor', () => {
   let context: CommandContext;
   let mockConfig: Partial<Config>;
-  let mockPolicyEngineCheck: Mock;
-
   beforeEach(() => {
     vi.clearAllMocks();
-
-    mockPolicyEngineCheck = vi.fn().mockResolvedValue({
-      decision: PolicyDecision.ALLOW,
-    });
 
     mockConfig = {
       getTargetDir: vi.fn().mockReturnValue('/test/dir'),
@@ -85,9 +78,6 @@ describe('ShellProcessor', () => {
           blockedEnvironmentVariables: [],
           enableEnvironmentVariableRedaction: false,
         },
-      }),
-      getPolicyEngine: vi.fn().mockReturnValue({
-        check: mockPolicyEngineCheck,
       }),
       getExperimentalGemma: vi.fn().mockReturnValue(false),
       get config() {
@@ -143,27 +133,18 @@ describe('ShellProcessor', () => {
     expect(mockShellExecute).not.toHaveBeenCalled();
   });
 
-  it('should process a single valid shell injection if allowed', async () => {
+  it('should process a single valid shell injection in YOLO mode', async () => {
     const processor = new ShellProcessor('test-command');
     const prompt: PromptPipelineContent = createPromptPipelineContent(
       'The current status is: !{git status}',
     );
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ALLOW,
-    });
+    (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
     mockShellExecute.mockReturnValue({
       result: Promise.resolve({ ...SUCCESS_RESULT, output: 'On branch main' }),
     });
 
     const result = await processor.process(prompt, context);
 
-    expect(mockPolicyEngineCheck).toHaveBeenCalledWith(
-      {
-        name: 'run_shell_command',
-        args: { command: 'git status' },
-      },
-      undefined,
-    );
     expect(mockShellExecute).toHaveBeenCalledWith(
       'git status',
       expect.any(String),
@@ -175,15 +156,12 @@ describe('ShellProcessor', () => {
     expect(result).toEqual([{ text: 'The current status is: On branch main' }]);
   });
 
-  it('should process multiple valid shell injections if all are allowed', async () => {
+  it('should process multiple valid shell injections in YOLO mode', async () => {
     const processor = new ShellProcessor('test-command');
     const prompt: PromptPipelineContent = createPromptPipelineContent(
       '!{git status} in !{pwd}',
     );
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ALLOW,
-    });
-
+    (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
     mockShellExecute
       .mockReturnValueOnce({
         result: Promise.resolve({
@@ -197,7 +175,6 @@ describe('ShellProcessor', () => {
 
     const result = await processor.process(prompt, context);
 
-    expect(mockPolicyEngineCheck).toHaveBeenCalledTimes(2);
     expect(mockShellExecute).toHaveBeenCalledTimes(2);
     expect(result).toEqual([{ text: 'On branch main in /usr/home' }]);
   });
@@ -207,61 +184,10 @@ describe('ShellProcessor', () => {
     const prompt: PromptPipelineContent = createPromptPipelineContent(
       'Do something dangerous: !{rm -rf /}',
     );
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ASK_USER,
-    });
 
     await expect(processor.process(prompt, context)).rejects.toThrow(
       ConfirmationRequiredError,
     );
-  });
-
-  it('should NOT throw ConfirmationRequiredError if a command is not allowed but approval mode is YOLO', async () => {
-    const processor = new ShellProcessor('test-command');
-    const prompt: PromptPipelineContent = createPromptPipelineContent(
-      'Do something dangerous: !{rm -rf /}',
-    );
-    // In YOLO mode, PolicyEngine returns ALLOW
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ALLOW,
-    });
-    // Override the approval mode for this test (though PolicyEngine mock handles the decision)
-    (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
-    mockShellExecute.mockReturnValue({
-      result: Promise.resolve({ ...SUCCESS_RESULT, output: 'deleted' }),
-    });
-
-    const result = await processor.process(prompt, context);
-
-    // It should proceed with execution
-    expect(mockShellExecute).toHaveBeenCalledWith(
-      'rm -rf /',
-      expect.any(String),
-      expect.any(Function),
-      expect.any(Object),
-      false,
-      expect.any(Object),
-    );
-    expect(result).toEqual([{ text: 'Do something dangerous: deleted' }]);
-  });
-
-  it('should still throw an error for a hard-denied command even in YOLO mode', async () => {
-    const processor = new ShellProcessor('test-command');
-    const prompt: PromptPipelineContent = createPromptPipelineContent(
-      'Do something forbidden: !{reboot}',
-    );
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.DENY,
-    });
-    // Set approval mode to YOLO
-    (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
-
-    await expect(processor.process(prompt, context)).rejects.toThrow(
-      /Blocked command: "reboot". Reason: Blocked by policy/,
-    );
-
-    // Ensure it never tried to execute
-    expect(mockShellExecute).not.toHaveBeenCalled();
   });
 
   it('should throw ConfirmationRequiredError with the correct command', async () => {
@@ -269,9 +195,6 @@ describe('ShellProcessor', () => {
     const prompt: PromptPipelineContent = createPromptPipelineContent(
       'Do something dangerous: !{rm -rf /}',
     );
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ASK_USER,
-    });
 
     try {
       await processor.process(prompt, context);
@@ -287,22 +210,14 @@ describe('ShellProcessor', () => {
     expect(mockShellExecute).not.toHaveBeenCalled();
   });
 
-  it('should throw ConfirmationRequiredError with multiple commands if multiple are disallowed', async () => {
+  it('should throw ConfirmationRequiredError with multiple commands if multiple need confirmation', async () => {
     const processor = new ShellProcessor('test-command');
     const prompt: PromptPipelineContent = createPromptPipelineContent(
       '!{cmd1} and !{cmd2}',
     );
-    mockPolicyEngineCheck.mockImplementation(async (toolCall) => {
-      const cmd = toolCall.args.command;
-      if (cmd === 'cmd1' || cmd === 'cmd2') {
-        return { decision: PolicyDecision.ASK_USER };
-      }
-      return { decision: PolicyDecision.ALLOW };
-    });
 
     try {
       await processor.process(prompt, context);
-      // Fail if it doesn't throw
       expect(true).toBe(false);
     } catch (e) {
       expect(e).toBeInstanceOf(ConfirmationRequiredError);
@@ -318,14 +233,6 @@ describe('ShellProcessor', () => {
       'First: !{echo "hello"}, Second: !{rm -rf /}',
     );
 
-    mockPolicyEngineCheck.mockImplementation(async (toolCall) => {
-      const cmd = toolCall.args.command;
-      if (cmd.includes('rm')) {
-        return { decision: PolicyDecision.ASK_USER };
-      }
-      return { decision: PolicyDecision.ALLOW };
-    });
-
     await expect(processor.process(prompt, context)).rejects.toThrow(
       ConfirmationRequiredError,
     );
@@ -334,44 +241,14 @@ describe('ShellProcessor', () => {
     expect(mockShellExecute).not.toHaveBeenCalled();
   });
 
-  it('should only request confirmation for disallowed commands in a mixed prompt', async () => {
-    const processor = new ShellProcessor('test-command');
-    const prompt: PromptPipelineContent = createPromptPipelineContent(
-      'Allowed: !{ls -l}, Disallowed: !{rm -rf /}',
-    );
-
-    mockPolicyEngineCheck.mockImplementation(async (toolCall) => {
-      const cmd = toolCall.args.command;
-      if (cmd.includes('rm')) {
-        return { decision: PolicyDecision.ASK_USER };
-      }
-      return { decision: PolicyDecision.ALLOW };
-    });
-
-    try {
-      await processor.process(prompt, context);
-      expect.fail('Should have thrown ConfirmationRequiredError');
-    } catch (e) {
-      expect(e).toBeInstanceOf(ConfirmationRequiredError);
-      if (e instanceof ConfirmationRequiredError) {
-        expect(e.commandsToConfirm).toEqual(['rm -rf /']);
-      }
-    }
-  });
-
   it('should execute all commands if they are on the session allowlist', async () => {
     const processor = new ShellProcessor('test-command');
     const prompt: PromptPipelineContent = createPromptPipelineContent(
       'Run !{cmd1} and !{cmd2}',
     );
 
-    // Add commands to the session allowlist (conceptually, in this test we just mock the engine allowing them)
+    // Commands on the session allowlist skip the approval check.
     context.session.sessionShellAllowlist = new Set(['cmd1', 'cmd2']);
-
-    // checkCommandPermissions should now pass for these
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ALLOW,
-    });
 
     mockShellExecute
       .mockReturnValueOnce({
@@ -383,21 +260,15 @@ describe('ShellProcessor', () => {
 
     const result = await processor.process(prompt, context);
 
-    expect(mockPolicyEngineCheck).not.toHaveBeenCalled();
     expect(mockShellExecute).toHaveBeenCalledTimes(2);
     expect(result).toEqual([{ text: 'Run output1 and output2' }]);
   });
 
   it('should support the full confirmation flow (Ask -> Approve -> Retry)', async () => {
-    // 1. Initial State: Command NOT allowed
+    // 1. Initial State: Command NOT on the allowlist, default mode asks
     const processor = new ShellProcessor('test-command');
     const prompt: PromptPipelineContent =
       createPromptPipelineContent('!{echo "once"}');
-
-    // Policy Engine says ASK_USER
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ASK_USER,
-    });
 
     // 2. First Attempt: processing should fail with ConfirmationRequiredError
     try {
@@ -405,25 +276,19 @@ describe('ShellProcessor', () => {
       expect.fail('Should have thrown ConfirmationRequiredError');
     } catch (e) {
       expect(e).toBeInstanceOf(ConfirmationRequiredError);
-      expect(mockPolicyEngineCheck).toHaveBeenCalledTimes(1);
     }
 
     // 3. User Approves: Add to session allowlist (simulating UI action)
     context.session.sessionShellAllowlist.add('echo "once"');
 
     // 4. Retry: calling process() again with the same context
-    // Reset mocks to ensure we track new calls cleanly
-    mockPolicyEngineCheck.mockClear();
-
-    // Mock successful execution
     mockShellExecute.mockReturnValue({
       result: Promise.resolve({ ...SUCCESS_RESULT, output: 'once' }),
     });
 
     const result = await processor.process(prompt, context);
 
-    // 5. Verify Success AND Policy Engine Bypass
-    expect(mockPolicyEngineCheck).not.toHaveBeenCalled();
+    // 5. Verify Success
     expect(mockShellExecute).toHaveBeenCalledWith(
       'echo "once"',
       expect.any(String),
@@ -447,19 +312,12 @@ describe('ShellProcessor', () => {
 
     const expectedCommand = `ls ${expectedEscapedArgs} -l`;
 
-    mockPolicyEngineCheck.mockResolvedValue({
-      decision: PolicyDecision.ALLOW,
-    });
+    (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
     mockShellExecute.mockReturnValue({
       result: Promise.resolve({ ...SUCCESS_RESULT, output: 'total 0' }),
     });
 
     await processor.process(prompt, context);
-
-    expect(mockPolicyEngineCheck).toHaveBeenCalledWith(
-      { name: 'run_shell_command', args: { command: expectedCommand } },
-      undefined,
-    );
     expect(mockShellExecute).toHaveBeenCalledWith(
       expectedCommand,
       expect.any(String),
@@ -477,7 +335,6 @@ describe('ShellProcessor', () => {
 
     const result = await processor.process(prompt, context);
 
-    expect(mockPolicyEngineCheck).not.toHaveBeenCalled();
     expect(mockShellExecute).not.toHaveBeenCalled();
 
     // It replaces !{} with an empty string.
@@ -485,6 +342,11 @@ describe('ShellProcessor', () => {
   });
 
   describe('Error Reporting', () => {
+    beforeEach(() => {
+      // 这些用例只关心插值与错误汇报：用 YOLO 档免掉确认。
+      (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
+    });
+
     it('should append exit code and command name on failure', async () => {
       const processor = new ShellProcessor('test-command');
       const prompt: PromptPipelineContent =
@@ -578,6 +440,11 @@ describe('ShellProcessor', () => {
   });
 
   describe('Context-Aware Argument Interpolation ({{args}})', () => {
+    beforeEach(() => {
+      // 这些用例只关心插值与错误汇报：用 YOLO 档免掉确认。
+      (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
+    });
+
     const rawArgs = 'user input';
 
     beforeEach(() => {
@@ -671,39 +538,25 @@ describe('ShellProcessor', () => {
 
       const expectedEscapedArgs = getExpectedEscapedArgForPlatform(rawArgs);
       const expectedResolvedCommand = `rm ${expectedEscapedArgs}`;
-      mockPolicyEngineCheck.mockResolvedValue({
-        decision: PolicyDecision.ASK_USER,
-      });
 
-      await expect(processor.process(prompt, context)).rejects.toThrow(
-        ConfirmationRequiredError,
-      );
-
-      expect(mockPolicyEngineCheck).toHaveBeenCalledWith(
-        {
-          name: 'run_shell_command',
-          args: { command: expectedResolvedCommand },
-        },
-        undefined,
-      );
-    });
-
-    it('should report the resolved command if a hard denial occurs', async () => {
-      const processor = new ShellProcessor('test-command');
-      const prompt: PromptPipelineContent =
-        createPromptPipelineContent('!{rm {{args}}}');
-      const expectedEscapedArgs = getExpectedEscapedArgForPlatform(rawArgs);
-      const expectedResolvedCommand = `rm ${expectedEscapedArgs}`;
-      mockPolicyEngineCheck.mockResolvedValue({
-        decision: PolicyDecision.DENY,
-      });
-
-      await expect(processor.process(prompt, context)).rejects.toThrow(
-        `Blocked command: "${expectedResolvedCommand}". Reason: Blocked by policy.`,
+      // What gets executed is the final, resolved (escaped) command string.
+      await processor.process(prompt, context);
+      expect(mockShellExecute).toHaveBeenCalledWith(
+        expectedResolvedCommand,
+        expect.any(String),
+        expect.any(Function),
+        expect.any(Object),
+        false,
+        expect.any(Object),
       );
     });
   });
   describe('Real-World Escaping Scenarios', () => {
+    beforeEach(() => {
+      // 这些用例只关心插值与错误汇报：用 YOLO 档免掉确认。
+      (mockConfig.getApprovalMode as Mock).mockReturnValue(ApprovalMode.YOLO);
+    });
+
     it('should correctly handle multiline arguments', async () => {
       const processor = new ShellProcessor('test-command');
       const multilineArgs = 'first line\nsecond line';

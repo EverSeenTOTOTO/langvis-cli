@@ -22,8 +22,6 @@ import {
   type ConfigParameters,
   AuthType,
   ApprovalMode,
-  createPolicyEngineConfig,
-  PolicyDecision,
   ToolConfirmationOutcome,
   MessageBusType,
   type ToolCallsUpdateMessage,
@@ -169,10 +167,6 @@ export class AppRig {
 
     const approvalMode =
       this.options.configOverrides?.approvalMode ?? ApprovalMode.DEFAULT;
-    const policyEngineConfig = await createPolicyEngineConfig(
-      this.settings.merged,
-      approvalMode,
-    );
 
     const configParams: ConfigParameters = {
       sessionId: this.sessionId,
@@ -183,7 +177,6 @@ export class AppRig {
       fakeResponses: this.options.fakeResponsesPath,
       interactive: true,
       approvalMode,
-      policyEngineConfig,
       enableEventDrivenScheduler: true,
       excludeTools: this.options.configOverrides?.excludeTools,
       useAlternateBuffer: false,
@@ -391,30 +384,17 @@ export class AppRig {
     MockShellExecutionService.setMockCommands(commands);
   }
 
-  setToolPolicy(toolName: string, decision: PolicyDecision, priority = 10) {
-    if (!this.config) throw new Error('AppRig not initialized');
-    this.config.getPolicyEngine().addRule({
-      toolName,
-      decision,
-      priority,
-      source: 'AppRig Override',
-    });
-  }
-
   setBreakpoint(toolName: string | string[]) {
     if (Array.isArray(toolName)) {
       for (const name of toolName) {
         this.setBreakpoint(name);
       }
     } else {
-      this.setToolPolicy(toolName, PolicyDecision.ASK_USER, 100);
       this.breakpointTools.add(toolName);
     }
   }
 
-  removeToolPolicy(toolName: string, source = 'AppRig Override') {
-    if (!this.config) throw new Error('AppRig not initialized');
-    this.config.getPolicyEngine().removeRulesForTool(toolName, source);
+  removeToolPolicy(toolName: string) {
     this.breakpointTools.delete(toolName);
   }
 

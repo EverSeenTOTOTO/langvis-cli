@@ -15,7 +15,6 @@ import type { GenerateContentParameters } from '@google/genai';
 import { Storage } from './storage.js';
 import { WorkspaceContext } from '../utils/workspaceContext.js';
 import { MessageBus } from '../confirmation-bus/message-bus.js';
-import { PolicyEngine } from '../policy/policy-engine.js';
 import { ApprovalMode } from '../policy/types.js';
 import { coreEvents } from '../utils/events.js';
 import { GeminiClient } from '../core/client.js';
@@ -66,7 +65,6 @@ import type {
   FallbackModelHandler,
   ValidationHandler,
 } from '../fallback/types.js';
-import type { PolicyEngineConfig } from '../policy/types.js';
 import type { AnyDeclarativeTool, AnyToolInvocation } from '../tools/tools.js';
 import type {
   AuthType,
@@ -291,13 +289,6 @@ export const ConfigSchema = z.object({
     .optional(),
 });
 
-export interface PolicyUpdateConfirmationRequest {
-  scope: string;
-  identifier: string;
-  policyDir: string;
-  newHash: string;
-}
-
 export interface WorktreeSettings {
   name: string;
   path: string;
@@ -378,10 +369,7 @@ export interface ConfigParameters {
   eventEmitter?: EventEmitter;
   useWriteTodos?: boolean;
   env?: Record<string, string>;
-  workspacePoliciesDir?: string;
-  policyEngineConfig?: PolicyEngineConfig;
   directWebFetch?: boolean;
-  policyUpdateConfirmationRequest?: PolicyUpdateConfirmationRequest;
   output?: OutputSettings;
   gemmaModelRouter?: GemmaModelRouterSettings;
   adk?: ADKSettings;
@@ -510,10 +498,6 @@ export class Config {
   private readonly importFormat: 'tree' | 'flat';
   private readonly discoveryMaxDirs: number;
   private readonly pendingIncludeDirectories: string[];
-  private readonly workspacePoliciesDir: string | undefined;
-  private readonly policyUpdateConfirmationRequest:
-    | PolicyUpdateConfirmationRequest
-    | undefined;
   private readonly directWebFetch: boolean;
   private readonly agentSessionNoninteractiveEnabled: boolean;
   private readonly agentSessionInteractiveEnabled: boolean;
@@ -544,7 +528,6 @@ export class Config {
   private _resourceRegistry?: ResourceRegistry;
   private _messageBus?: MessageBus;
   private _geminiClient?: GeminiClient;
-  private policyEngine?: PolicyEngine;
   private fileSystemService?: FileSystemService;
   private fileDiscoveryService?: FileDiscoveryService;
   private readonly fileExclusions: FileExclusions;
@@ -600,10 +583,7 @@ export class Config {
     this.model = params.model ?? getLangvisCurrentModelId();
     this._activeModel = this.model;
     this.maxSessionTurns = params.maxSessionTurns ?? DEFAULT_MAX_SESSION_TURNS;
-    this.approvalMode =
-      params.approvalMode ??
-      params.policyEngineConfig?.approvalMode ??
-      ApprovalMode.DEFAULT;
+    this.approvalMode = params.approvalMode ?? ApprovalMode.DEFAULT;
     this.interactive = params.interactive ?? true;
     this.useBackgroundColor = params.useBackgroundColor ?? false;
     this.useAlternateBuffer = params.useAlternateBuffer ?? false;
@@ -656,9 +636,6 @@ export class Config {
     this.importFormat = params.importFormat ?? 'tree';
     this.discoveryMaxDirs = params.discoveryMaxDirs ?? 100;
     this.pendingIncludeDirectories = params.includeDirectories ?? [];
-    this.workspacePoliciesDir = params.workspacePoliciesDir;
-    this.policyUpdateConfirmationRequest =
-      params.policyUpdateConfirmationRequest;
     this.directWebFetch = params.directWebFetch ?? false;
     // 关键：langvis 走 AgentProtocol 路径，交互会话必须启用。
     this.agentSessionInteractiveEnabled = true;
@@ -739,7 +716,7 @@ export class Config {
 
   get messageBus(): MessageBus {
     if (!this._messageBus) {
-      this._messageBus = new MessageBus(new PolicyEngine({}), this.debugMode);
+      this._messageBus = new MessageBus(this.debugMode);
     }
     return this._messageBus;
   }
@@ -1174,10 +1151,6 @@ export class Config {
     return this.geminiMdFilePaths;
   }
 
-  getWorkspacePoliciesDir(): string | undefined {
-    return this.workspacePoliciesDir;
-  }
-
   setGeminiMdFilePaths(paths: string[]): void {
     this.geminiMdFilePaths = paths;
   }
@@ -1189,14 +1162,6 @@ export class Config {
   isPlanMode(): boolean {
     return this.approvalMode === ApprovalMode.PLAN;
   }
-
-  getPolicyUpdateConfirmationRequest():
-    | PolicyUpdateConfirmationRequest
-    | undefined {
-    return this.policyUpdateConfirmationRequest;
-  }
-
-  async loadWorkspacePolicies(_policyDir: string): Promise<void> {}
 
   setApprovalMode(mode: ApprovalMode): void {
     this.approvalMode = mode;
@@ -1657,13 +1622,6 @@ export class Config {
 
   getMessageBus(): MessageBus {
     return this.messageBus;
-  }
-
-  getPolicyEngine(): PolicyEngine {
-    if (!this.policyEngine) {
-      this.policyEngine = new PolicyEngine({});
-    }
-    return this.policyEngine;
   }
 
   getGemmaModelRouterEnabled(): boolean {

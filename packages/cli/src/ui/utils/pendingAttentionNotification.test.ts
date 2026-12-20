@@ -32,7 +32,6 @@ describe('getPendingAttentionNotification', () => {
       ],
       null,
       null,
-      false,
     );
 
     expect(notification?.key).toBe('tool_confirmation:tool-1');
@@ -66,7 +65,6 @@ describe('getPendingAttentionNotification', () => {
       ],
       null,
       null,
-      false,
     );
 
     expect(notification?.key).toBe('ask_user:ask-user-1');
@@ -85,7 +83,6 @@ describe('getPendingAttentionNotification', () => {
         onConfirm: () => {},
       },
       null,
-      false,
     );
 
     expect(commandNotification?.key).toContain('command_confirmation:');

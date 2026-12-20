@@ -5,7 +5,6 @@
  */
 
 import { Box, Text } from 'ink';
-import { LoopDetectionConfirmation } from './LoopDetectionConfirmation.js';
 import { FolderTrustDialog } from './FolderTrustDialog.js';
 import { ConsentPrompt } from './ConsentPrompt.js';
 import { ThemeDialog } from './ThemeDialog.js';
@@ -24,7 +23,6 @@ import { useSettings } from '../contexts/SettingsContext.js';
 import { type UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
 import { NewAgentsNotification } from './NewAgentsNotification.js';
 import { AgentConfigDialog } from './AgentConfigDialog.js';
-import { PolicyUpdateDialog } from './PolicyUpdateDialog.js';
 
 interface DialogManagerProps {
   addItem: UseHistoryManagerReturn['addItem'];
@@ -65,23 +63,6 @@ export const DialogManager = ({
       />
     );
   }
-  if (uiState.isPolicyUpdateDialogOpen) {
-    return (
-      <PolicyUpdateDialog
-        config={config}
-        request={uiState.policyUpdateConfirmationRequest!}
-        onClose={() => uiActions.setIsPolicyUpdateDialogOpen(false)}
-      />
-    );
-  }
-  if (uiState.loopDetectionConfirmationRequest) {
-    return (
-      <LoopDetectionConfirmation
-        onComplete={uiState.loopDetectionConfirmationRequest.onComplete}
-      />
-    );
-  }
-
   if (uiState.permissionConfirmationRequest) {
     const files = uiState.permissionConfirmationRequest.files;
     const filesList = files.map((f) => `- ${f}`).join('\n');

@@ -30,7 +30,6 @@ interface RunEventNotificationParams {
   pendingHistoryItems: HistoryItemWithoutId[];
   commandConfirmationRequest: ConfirmationRequest | null;
   permissionConfirmationRequest: PermissionConfirmationRequest | null;
-  hasLoopDetectionConfirmationRequest: boolean;
   terminalName?: string;
 }
 
@@ -44,7 +43,6 @@ export function useRunEventNotifications({
   pendingHistoryItems,
   commandConfirmationRequest,
   permissionConfirmationRequest,
-  hasLoopDetectionConfirmationRequest,
 }: RunEventNotificationParams): void {
   const pendingAttentionNotification = useMemo(
     () =>
@@ -52,13 +50,11 @@ export function useRunEventNotifications({
         pendingHistoryItems,
         commandConfirmationRequest,
         permissionConfirmationRequest,
-        hasLoopDetectionConfirmationRequest,
       ),
     [
       pendingHistoryItems,
       commandConfirmationRequest,
       permissionConfirmationRequest,
-      hasLoopDetectionConfirmationRequest,
     ],
   );
 

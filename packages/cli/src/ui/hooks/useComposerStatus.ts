@@ -37,7 +37,6 @@ export const useComposerStatus = () => {
   const hasPendingActionRequired =
     hasPendingToolConfirmation ||
     Boolean(uiState.commandConfirmationRequest) ||
-    Boolean(uiState.loopDetectionConfirmationRequest) ||
     Boolean(uiState.customDialog);
 
   const isInteractiveShellWaiting = Boolean(

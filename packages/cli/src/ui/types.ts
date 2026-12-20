@@ -427,10 +427,6 @@ export interface ConfirmationRequest {
   onConfirm: (confirm: boolean) => void;
 }
 
-export interface LoopDetectionConfirmationRequest {
-  onComplete: (result: { userSelection: 'disable' | 'keep' }) => void;
-}
-
 export interface PermissionConfirmationRequest {
   files: string[];
   onComplete: (result: { allowed: boolean }) => void;

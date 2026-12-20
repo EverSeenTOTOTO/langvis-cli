@@ -35,7 +35,6 @@ import {
 import type { PartListUnion } from '@google/genai';
 import type {
   HistoryItemWithoutId,
-  LoopDetectionConfirmationRequest,
   IndividualToolCallDisplay,
   HistoryItemToolDisplayGroup,
   SlashCommandProcessorResult,
@@ -164,10 +163,6 @@ export const useAgentStream = ({
       })),
     [trackedTools],
   );
-
-  // TODO: Support LoopDetection confirmation requests
-  const [loopDetectionConfirmationRequest] =
-    useState<LoopDetectionConfirmationRequest | null>(null);
 
   const flushPendingText = useCallback(() => {
     if (pendingHistoryItemRef.current) {
@@ -1000,7 +995,6 @@ export const useAgentStream = ({
     pendingToolCalls,
     handleApprovalModeChange,
     activePtyId,
-    loopDetectionConfirmationRequest,
     lastOutputTime,
     backgroundTaskCount,
     isBackgroundTaskVisible,

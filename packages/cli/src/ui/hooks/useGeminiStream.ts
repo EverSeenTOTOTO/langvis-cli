@@ -715,7 +715,6 @@ export const useGeminiStream = (
 
   const lastQueryRef = useRef<PartListUnion | null>(null);
   const lastPromptIdRef = useRef<string | null>(null);
-  const loopDetectedRef = useRef(false);
   const autoNudgeAttemptCountRef = useRef<number>(0);
   const MAX_AUTO_NUDGE_ATTEMPTS = 2;
   const submitQueryRef = useRef<
@@ -726,12 +725,6 @@ export const useGeminiStream = (
       ) => Promise<void>)
     | null
   >(null);
-  const [
-    loopDetectionConfirmationRequest,
-    setLoopDetectionConfirmationRequest,
-  ] = useState<{
-    onComplete: (result: { userSelection: 'disable' | 'keep' }) => void;
-  } | null>(null);
 
   const activePtyId =
     activeShellPtyId ?? activeBackgroundExecutionId ?? undefined;
@@ -1610,9 +1603,7 @@ export const useGeminiStream = (
             handleChatModelEvent(event.value, userMessageTimestamp);
             break;
           case ServerGeminiEventType.LoopDetected:
-            // handle later because we want to move pending history to history
-            // before we add loop detected message to history
-            loopDetectedRef.current = true;
+            // 循环检测的确认对话框已删（服务端 BudgetHook 兜底）。
             break;
           case ServerGeminiEventType.Retry:
             // Handled transparently by the backend stream retries.
@@ -1788,41 +1779,6 @@ export const useGeminiStream = (
               if (pendingHistoryItemRef.current) {
                 addItem(pendingHistoryItemRef.current, userMessageTimestamp);
                 setPendingHistoryItem(null);
-              }
-              if (loopDetectedRef.current) {
-                loopDetectedRef.current = false;
-                // Show the confirmation dialog to choose whether to disable loop detection
-                setLoopDetectionConfirmationRequest({
-                  onComplete: async (result: {
-                    userSelection: 'disable' | 'keep';
-                  }) => {
-                    setLoopDetectionConfirmationRequest(null);
-
-                    if (result.userSelection === 'disable') {
-                      config
-                        .getGeminiClient()
-                        .getLoopDetectionService()
-                        .disableForSession();
-                      addItem({
-                        type: 'info',
-                        text: `Loop detection has been disabled for this session. Retrying request...`,
-                      });
-
-                      if (lastQueryRef.current && lastPromptIdRef.current) {
-                        await submitQuery(
-                          lastQueryRef.current,
-                          { isContinuation: true },
-                          lastPromptIdRef.current,
-                        );
-                      }
-                    } else {
-                      addItem({
-                        type: 'info',
-                        text: `A potential loop was detected. This can happen due to repetitive tool calls or other model behavior. The request has been halted.`,
-                      });
-                    }
-                  },
-                });
               }
             } catch (error: unknown) {
               spanMetadata.error = error;
@@ -2283,7 +2239,6 @@ export const useGeminiStream = (
     pendingToolCalls: toolCalls,
     handleApprovalModeChange,
     activePtyId,
-    loopDetectionConfirmationRequest,
     lastOutputTime,
     backgroundTaskCount,
     isBackgroundTaskVisible,

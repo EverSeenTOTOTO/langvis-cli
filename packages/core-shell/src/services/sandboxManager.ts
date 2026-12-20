@@ -21,7 +21,6 @@ import {
   type EnvironmentSanitizationConfig,
 } from './environmentSanitization.js';
 import type { ShellExecutionResult } from './shellExecutionService.js';
-import type { SandboxPolicyManager } from '../policy/sandboxPolicyManager.js';
 import {
   toPathKey,
   deduplicateAbsolutePaths,
@@ -111,7 +110,6 @@ export interface GlobalSandboxOptions {
   /** The current sandbox mode behavior from config. */
   modeConfig?: SandboxModeConfig;
   /** The policy manager for persistent approvals. */
-  policyManager?: SandboxPolicyManager;
 }
 
 /**

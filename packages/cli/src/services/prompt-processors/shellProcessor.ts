@@ -9,7 +9,7 @@ import {
   getShellConfiguration,
   ShellExecutionService,
   flatMapTextParts,
-  PolicyDecision,
+  ApprovalMode,
 } from '@google/gemini-cli-core';
 
 import type { CommandContext } from '../../ui/commands/types.js';
@@ -123,20 +123,8 @@ export class ShellProcessor implements IPromptProcessor {
         continue;
       }
 
-      // Security check on the final, escaped command string.
-      const { decision } = await config.getPolicyEngine().check(
-        {
-          name: 'run_shell_command',
-          args: { command },
-        },
-        undefined,
-      );
-
-      if (decision === PolicyDecision.DENY) {
-        throw new Error(
-          `${this.commandName} cannot be run. Blocked command: "${command}". Reason: Blocked by policy.`,
-        );
-      } else if (decision === PolicyDecision.ASK_USER) {
+      // 没有策略引擎：按审批档位判断——yolo 直接放行，其余档位都要用户确认。
+      if (config.getApprovalMode() !== ApprovalMode.YOLO) {
         commandsToConfirm.add(command);
       }
     }

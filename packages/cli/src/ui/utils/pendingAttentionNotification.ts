@@ -32,7 +32,6 @@ export function getPendingAttentionNotification(
   pendingHistoryItems: HistoryItemWithoutId[],
   commandConfirmationRequest: ConfirmationRequest | null,
   permissionConfirmationRequest: PermissionConfirmationRequest | null,
-  hasLoopDetectionConfirmationRequest: boolean,
 ): PendingAttentionNotification | null {
   const confirmingToolState = getConfirmingToolState(pendingHistoryItems);
   if (confirmingToolState) {
@@ -82,17 +81,6 @@ export function getPendingAttentionNotification(
         type: 'attention',
         heading: 'Filesystem permission required',
         detail: 'Read-only path access is waiting for your confirmation.',
-      },
-    };
-  }
-
-  if (hasLoopDetectionConfirmationRequest) {
-    return {
-      key: 'loop_detection_confirmation',
-      event: {
-        type: 'attention',
-        heading: 'Loop detection confirmation required',
-        detail: 'A loop detection prompt is waiting for your response.',
       },
     };
   }

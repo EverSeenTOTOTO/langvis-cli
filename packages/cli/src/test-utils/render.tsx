@@ -560,7 +560,6 @@ const mockUIActions: UIActions = {
   setShellModeActive: vi.fn(),
   vimHandleInput: vi.fn(),
   handleFolderTrustSelect: vi.fn(),
-  setIsPolicyUpdateDialogOpen: vi.fn(),
   setConstrainHeight: vi.fn(),
   onEscapePromptChange: vi.fn(),
   refreshStatic: vi.fn(),

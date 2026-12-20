@@ -9,7 +9,6 @@ import type {
   HistoryItem,
   ThoughtSummary,
   ConfirmationRequest,
-  LoopDetectionConfirmationRequest,
   HistoryItemWithoutId,
   StreamingState,
   PermissionConfirmationRequest,
@@ -20,7 +19,6 @@ import type {
   ApprovalMode,
   AgentDefinition,
   FolderDiscoveryResults,
-  PolicyUpdateConfirmationRequest,
   RunUsage,
 } from '@google/gemini-cli-core';
 import { type TransientMessageType } from '../../utils/events.js';
@@ -57,7 +55,6 @@ export interface UIState {
   pendingSlashCommandHistoryItems: HistoryItemWithoutId[];
   commandContext: CommandContext;
   commandConfirmationRequest: ConfirmationRequest | null;
-  loopDetectionConfirmationRequest: LoopDetectionConfirmationRequest | null;
   permissionConfirmationRequest: PermissionConfirmationRequest | null;
   geminiMdFileCount: number;
   streamingState: StreamingState;
@@ -69,8 +66,6 @@ export interface UIState {
   isResuming: boolean;
   isFolderTrustDialogOpen: boolean;
   folderDiscoveryResults: FolderDiscoveryResults | null;
-  isPolicyUpdateDialogOpen: boolean;
-  policyUpdateConfirmationRequest: PolicyUpdateConfirmationRequest | undefined;
   isTrustedFolder: boolean | undefined;
   constrainHeight: boolean;
   showErrorDetails: boolean;
