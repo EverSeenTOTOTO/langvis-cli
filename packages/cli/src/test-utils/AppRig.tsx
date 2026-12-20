@@ -45,7 +45,7 @@ import {
   type LoadedSettings,
   resetSettingsCacheForTesting,
 } from '../config/settings.js';
-import { AuthState, StreamingState } from '../ui/types.js';
+import { StreamingState } from '../ui/types.js';
 import { randomUUID } from 'node:crypto';
 import type {
   TrackedCancelledToolCall,
@@ -102,21 +102,6 @@ vi.mock('@google/gemini-cli-core', async (importOriginal) => {
     ShellExecutionService: MockService,
   };
 });
-
-// Mock useAuthCommand to bypass authentication flows in tests
-vi.mock('../ui/auth/useAuth.js', () => ({
-  useAuthCommand: () => ({
-    authState: AuthState.Authenticated,
-    setAuthState: vi.fn(),
-    authError: null,
-    onAuthError: vi.fn(),
-    apiKeyDefaultValue: 'test-api-key',
-    reloadApiKey: vi.fn().mockResolvedValue('test-api-key'),
-    accountSuspensionInfo: null,
-    setAccountSuspensionInfo: vi.fn(),
-  }),
-  validateAuthMethodWithSettings: () => null,
-}));
 
 // A minimal mock ExtensionManager to satisfy AppContainer's forceful cast
 class MockExtensionManager extends ExtensionLoader {
@@ -412,10 +397,7 @@ export class AppRig {
           config={this.config!}
           version="test-version"
           initializationResult={{
-            authError: null,
-            accountSuspensionInfo: null,
             themeError: null,
-            shouldOpenAuthDialog: false,
             geminiMdFileCount: 0,
           }}
         />,

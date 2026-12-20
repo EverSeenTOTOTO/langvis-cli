@@ -31,19 +31,6 @@ export type {
   ToolResultDisplay,
 };
 
-export enum AuthState {
-  // Attempting to authenticate or re-authenticate
-  Unauthenticated = 'unauthenticated',
-  // Auth dialog is open for user to select auth method
-  Updating = 'updating',
-  // Waiting for user to input API key
-  AwaitingApiKeyInput = 'awaiting_api_key_input',
-  // Successfully authenticated
-  Authenticated = 'authenticated',
-  // Waiting for the user to restart after a login
-  AwaitingLoginRestart = 'awaiting_login_restart',
-}
-
 // Only defining the state enum needed by the UI
 export enum StreamingState {
   Idle = 'idle',

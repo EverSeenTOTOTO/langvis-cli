@@ -59,7 +59,7 @@ export function useApprovalModeIndicator({
             const hasSettings =
               adminSettings && Object.keys(adminSettings).length > 0;
             if (hasSettings && !adminSettings.strictModeDisabled) {
-              text = getAdminErrorMessage('YOLO mode', config);
+              text = getAdminErrorMessage('YOLO mode');
             }
 
             addItem(

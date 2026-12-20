@@ -29,7 +29,6 @@ interface RunEventNotificationParams {
   hasPendingActionRequired: boolean;
   pendingHistoryItems: HistoryItemWithoutId[];
   commandConfirmationRequest: ConfirmationRequest | null;
-  authConsentRequest: ConfirmationRequest | null;
   permissionConfirmationRequest: PermissionConfirmationRequest | null;
   hasConfirmUpdateExtensionRequests: boolean;
   hasLoopDetectionConfirmationRequest: boolean;
@@ -45,7 +44,6 @@ export function useRunEventNotifications({
   hasPendingActionRequired,
   pendingHistoryItems,
   commandConfirmationRequest,
-  authConsentRequest,
   permissionConfirmationRequest,
   hasConfirmUpdateExtensionRequests,
   hasLoopDetectionConfirmationRequest,
@@ -55,7 +53,6 @@ export function useRunEventNotifications({
       getPendingAttentionNotification(
         pendingHistoryItems,
         commandConfirmationRequest,
-        authConsentRequest,
         permissionConfirmationRequest,
         hasConfirmUpdateExtensionRequests,
         hasLoopDetectionConfirmationRequest,
@@ -63,7 +60,6 @@ export function useRunEventNotifications({
     [
       pendingHistoryItems,
       commandConfirmationRequest,
-      authConsentRequest,
       permissionConfirmationRequest,
       hasConfirmUpdateExtensionRequests,
       hasLoopDetectionConfirmationRequest,

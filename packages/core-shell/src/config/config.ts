@@ -50,7 +50,7 @@ import type {
   RetrieveUserQuotaResponse,
   AdminControlsSettings,
 } from '../code_assist/types.js';
-import type { Experiments } from '../code_assist/experiments/experiments.js';
+import type { Experiments } from '../code_assist/experiments/types.js';
 
 /** 超额策略只是设置面的字段值，计费本身在 langvis 里不存在。 */
 export type OverageStrategy = 'always' | 'never' | 'ask';

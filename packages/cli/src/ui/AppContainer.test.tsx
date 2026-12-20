@@ -162,10 +162,6 @@ vi.mock('./App.js', () => ({
 
 vi.mock('./hooks/useHistoryManager.js');
 vi.mock('./hooks/useThemeCommand.js');
-vi.mock('./auth/useAuth.js');
-vi.mock('../config/auth.js', () => ({
-  validateAuthMethod: vi.fn().mockResolvedValue(null),
-}));
 vi.mock('./hooks/useEditorSettings.js');
 vi.mock('./hooks/useSettingsCommand.js');
 vi.mock('./hooks/useModelCommand.js');
@@ -232,8 +228,6 @@ vi.mock('../utils/cleanup.js');
 
 import { useHistory } from './hooks/useHistoryManager.js';
 import { useThemeCommand } from './hooks/useThemeCommand.js';
-import { useAuthCommand } from './auth/useAuth.js';
-import { validateAuthMethod } from '../config/auth.js';
 import { useEditorSettings } from './hooks/useEditorSettings.js';
 import { useSettingsCommand } from './hooks/useSettingsCommand.js';
 import { useModelCommand } from './hooks/useModelCommand.js';
@@ -312,7 +306,6 @@ describe('AppContainer State Management', () => {
   // Create typed mocks for all hooks
   const mockedUseHistory = useHistory as Mock;
   const mockedUseThemeCommand = useThemeCommand as Mock;
-  const mockedUseAuthCommand = useAuthCommand as Mock;
   const mockedUseEditorSettings = useEditorSettings as Mock;
   const mockedUseSettingsCommand = useSettingsCommand as Mock;
   const mockedUseModelCommand = useModelCommand as Mock;
@@ -383,12 +376,6 @@ describe('AppContainer State Management', () => {
       openThemeDialog: vi.fn(),
       handleThemeSelect: vi.fn(),
       handleThemeHighlight: vi.fn(),
-    });
-    mockedUseAuthCommand.mockReturnValue({
-      authState: 'authenticated',
-      setAuthState: vi.fn(),
-      authError: null,
-      onAuthError: vi.fn(),
     });
     mockedUseEditorSettings.mockReturnValue({
       isEditorDialogOpen: false,
@@ -516,12 +503,7 @@ describe('AppContainer State Management', () => {
     });
 
     // Mock InitializationResult
-    mockInitResult = {
-      themeError: null,
-      authError: null,
-      shouldOpenAuthDialog: false,
-      geminiMdFileCount: 0,
-    } as InitializationResult;
+    mockInitResult = {} as InitializationResult;
   });
 
   afterEach(() => {
@@ -580,36 +562,6 @@ describe('AppContainer State Management', () => {
   });
 
   describe('State Initialization', () => {
-    it('calls validateAuthMethod and onAuthError if validation fails', async () => {
-      const mockOnAuthError = vi.fn();
-      mockedUseAuthCommand.mockReturnValue({
-        authState: 'authenticated',
-        setAuthState: vi.fn(),
-        authError: null,
-        onAuthError: mockOnAuthError,
-      });
-      vi.mocked(validateAuthMethod).mockResolvedValueOnce('Validation Failed');
-
-      const { unmount } = await act(async () =>
-        renderAppContainer({
-          settings: createMockSettings({
-            merged: {
-              security: {
-                auth: { selectedType: 'oauth-personal', useExternal: false },
-              },
-            },
-          }),
-        }),
-      );
-
-      await waitFor(() => {
-        expect(validateAuthMethod).toHaveBeenCalledWith('oauth-personal');
-        expect(mockOnAuthError).toHaveBeenCalledWith('Validation Failed');
-      });
-
-      unmount();
-    });
-
     it('sends a macOS notification when confirmation is pending and terminal is unfocused', async () => {
       mockedUseFocusState.mockReturnValue({
         isFocused: false,
@@ -2961,59 +2913,6 @@ describe('AppContainer State Management', () => {
 
       expect(capturedUIState.activeHooks).toEqual(mockHooks);
       unmount!();
-    });
-
-    it('handles consent request events', async () => {
-      let unmount: () => void;
-      await act(async () => {
-        const result = await renderAppContainer();
-        unmount = result.unmount;
-      });
-      await waitFor(() => expect(capturedUIState).toBeTruthy());
-
-      const handler = mockCoreEvents.on.mock.calls.find(
-        (call: unknown[]) => call[0] === CoreEvent.ConsentRequest,
-      )?.[1];
-      expect(handler).toBeDefined();
-
-      const onConfirm = vi.fn();
-      const payload = {
-        prompt: 'Do you consent?',
-        onConfirm,
-      };
-
-      act(() => {
-        handler(payload);
-      });
-
-      expect(capturedUIState.authConsentRequest).toBeDefined();
-      expect(capturedUIState.authConsentRequest?.prompt).toBe(
-        'Do you consent?',
-      );
-
-      act(() => {
-        capturedUIState.authConsentRequest?.onConfirm(true);
-      });
-
-      expect(onConfirm).toHaveBeenCalledWith(true);
-      expect(capturedUIState.authConsentRequest).toBeNull();
-      unmount!();
-    });
-
-    it('unsubscribes from ConsentRequest on unmount', async () => {
-      let unmount: () => void;
-      await act(async () => {
-        const result = await renderAppContainer();
-        unmount = result.unmount;
-      });
-      await waitFor(() => expect(capturedUIState).toBeTruthy());
-
-      unmount!();
-
-      expect(mockCoreEvents.off).toHaveBeenCalledWith(
-        CoreEvent.ConsentRequest,
-        expect.any(Function),
-      );
     });
   });
 

@@ -26,23 +26,8 @@ vi.mock('./ThemeDialog.js', () => ({
 vi.mock('./SettingsDialog.js', () => ({
   SettingsDialog: () => <Text>SettingsDialog</Text>,
 }));
-vi.mock('../auth/AuthInProgress.js', () => ({
-  AuthInProgress: () => <Text>AuthInProgress</Text>,
-}));
-vi.mock('../auth/AuthDialog.js', () => ({
-  AuthDialog: () => <Text>AuthDialog</Text>,
-}));
-vi.mock('../auth/ApiAuthDialog.js', () => ({
-  ApiAuthDialog: () => <Text>ApiAuthDialog</Text>,
-}));
 vi.mock('./EditorSettingsDialog.js', () => ({
   EditorSettingsDialog: () => <Text>EditorSettingsDialog</Text>,
-}));
-vi.mock('../privacy/PrivacyNotice.js', () => ({
-  PrivacyNotice: () => <Text>PrivacyNotice</Text>,
-}));
-vi.mock('./ProQuotaDialog.js', () => ({
-  ProQuotaDialog: () => <Text>ProQuotaDialog</Text>,
 }));
 vi.mock('./PermissionsModifyTrustDialog.js', () => ({
   PermissionsModifyTrustDialog: () => <Text>PermissionsModifyTrustDialog</Text>,
@@ -77,11 +62,7 @@ describe('DialogManager', () => {
     isThemeDialogOpen: false,
     isSettingsDialogOpen: false,
     isModelDialogOpen: false,
-    isAuthenticating: false,
-    isAwaitingApiKeyInput: false,
-    isAuthDialogOpen: false,
     isEditorDialogOpen: false,
-    showPrivacyNotice: false,
     isPermissionsDialogOpen: false,
     isAgentConfigDialogOpen: false,
     selectedAgentName: undefined,
@@ -116,10 +97,6 @@ describe('DialogManager', () => {
       'ConsentPrompt',
     ],
     [
-      { authConsentRequest: { prompt: 'bar', onConfirm: vi.fn() } },
-      'ConsentPrompt',
-    ],
-    [
       {
         confirmUpdateExtensionRequests: [{ prompt: 'foo', onConfirm: vi.fn() }],
       },
@@ -128,11 +105,7 @@ describe('DialogManager', () => {
     [{ isThemeDialogOpen: true }, 'ThemeDialog'],
     [{ isSettingsDialogOpen: true }, 'SettingsDialog'],
     [{ isModelDialogOpen: true }, 'ModelDialog'],
-    [{ isAuthenticating: true }, 'AuthInProgress'],
-    [{ isAwaitingApiKeyInput: true }, 'ApiAuthDialog'],
-    [{ isAuthDialogOpen: true }, 'AuthDialog'],
     [{ isEditorDialogOpen: true }, 'EditorSettingsDialog'],
-    [{ showPrivacyNotice: true }, 'PrivacyNotice'],
     [{ isPermissionsDialogOpen: true }, 'PermissionsModifyTrustDialog'],
     [
       {

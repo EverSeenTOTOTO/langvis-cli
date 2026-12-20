@@ -35,29 +35,14 @@ import { type RestartReason } from '../hooks/useIdeTrustListener.js';
 import type { TerminalBackgroundColor } from '../utils/terminalCapabilityManager.js';
 import type { BackgroundTask } from '../hooks/useExecutionLifecycle.js';
 
-export interface AccountSuspensionInfo {
-  message: string;
-  appealUrl?: string;
-  appealLinkText?: string;
-}
-
 export interface UIState {
   history: HistoryItem[];
   historyManager: UseHistoryManagerReturn;
   isThemeDialogOpen: boolean;
   themeError: string | null;
-  isAuthenticating: boolean;
   isConfigInitialized: boolean;
-  authError: string | null;
-  accountSuspensionInfo: AccountSuspensionInfo | null;
-  isAuthDialogOpen: boolean;
-  isAwaitingApiKeyInput: boolean;
-  isAwaitingLoginRestart: boolean;
-  loginRestartMessage?: string;
-  apiKeyDefaultValue?: string;
   editorError: string | null;
   isEditorDialogOpen: boolean;
-  showPrivacyNotice: boolean;
   mouseMode: boolean;
   corgiMode: boolean;
   debugMessage: string;
@@ -76,7 +61,6 @@ export interface UIState {
   pendingSlashCommandHistoryItems: HistoryItemWithoutId[];
   commandContext: CommandContext;
   commandConfirmationRequest: ConfirmationRequest | null;
-  authConsentRequest: ConfirmationRequest | null;
   confirmUpdateExtensionRequests: ConfirmationRequest[];
   loopDetectionConfirmationRequest: LoopDetectionConfirmationRequest | null;
   permissionConfirmationRequest: PermissionConfirmationRequest | null;
@@ -158,7 +142,6 @@ export interface UIState {
   activeBackgroundTaskPid: number | null;
   backgroundTaskHeight: number;
   isBackgroundTaskListOpen: boolean;
-  adminSettingsChanged: boolean;
   newAgents: AgentDefinition[] | null;
   showIsExpandableHint: boolean;
   hintMode: boolean;

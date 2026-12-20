@@ -293,7 +293,6 @@ describe('useGeminiStream', () => {
     | ((tools: CompletedToolCall[]) => Promise<void>)
     | null = null;
   const mockGetPreferredEditor = vi.fn(() => 'vscode' as EditorType);
-  const mockOnAuthError = vi.fn();
   const mockPerformMemoryRefresh = vi.fn(() => Promise.resolve());
   const mockSetModelSwitchedFromQuotaError = vi.fn();
   const mockOnCancelSubmit = vi.fn();
@@ -498,7 +497,6 @@ describe('useGeminiStream', () => {
           props.handleSlashCommand,
           props.shellModeActive,
           mockGetPreferredEditor,
-          mockOnAuthError,
           mockPerformMemoryRefresh,
           false,
           mockSetModelSwitchedFromQuotaError,
@@ -574,7 +572,6 @@ describe('useGeminiStream', () => {
       onCancelSubmit?: () => void;
       setShellInputFocused?: (focused: boolean) => void;
       performMemoryRefresh?: () => Promise<void>;
-      onAuthError?: () => void;
       setModelSwitched?: Mock;
       modelSwitched?: boolean;
     } = {},
@@ -584,7 +581,6 @@ describe('useGeminiStream', () => {
       onCancelSubmit = () => {},
       setShellInputFocused = () => {},
       performMemoryRefresh = () => Promise.resolve(),
-      onAuthError = () => {},
       setModelSwitched = vi.fn(),
       modelSwitched = false,
     } = options;
@@ -600,7 +596,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         shellModeActive,
         () => 'vscode' as EditorType,
-        onAuthError,
         performMemoryRefresh,
         modelSwitched,
         setModelSwitched,
@@ -786,7 +781,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         false,
         () => {},
@@ -886,7 +880,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         false,
         () => {},
@@ -1010,7 +1003,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         false,
         () => {},
@@ -1120,7 +1112,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         false,
         () => {},
@@ -1232,7 +1223,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         true, // modelSwitchedFromQuotaError
         () => {},
@@ -1324,7 +1314,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         false,
         () => {},
@@ -1585,7 +1574,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         false,
         () => {},
@@ -1708,7 +1696,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false,
         () => 'vscode' as EditorType,
-        () => {},
         () => Promise.resolve(),
         false,
         () => {},
@@ -1845,7 +1832,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -1886,7 +1872,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -2453,7 +2438,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           true,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -2622,7 +2606,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -2991,7 +2974,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -3096,7 +3078,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -3305,7 +3286,6 @@ describe('useGeminiStream', () => {
         false,
         () => 'vscode' as EditorType,
         vi.fn(),
-        vi.fn(),
         false,
         vi.fn(),
         vi.fn(),
@@ -3375,7 +3355,6 @@ describe('useGeminiStream', () => {
         mockHandleSlashCommand,
         false, // shellModeActive
         vi.fn(), // getPreferredEditor
-        vi.fn(), // onAuthError
         vi.fn(), // performMemoryRefresh
         false, // modelSwitched
         vi.fn(), // setModelSwitched
@@ -3540,7 +3519,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -3640,7 +3618,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -3722,7 +3699,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -3793,7 +3769,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -3850,7 +3825,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},
@@ -3918,7 +3892,6 @@ describe('useGeminiStream', () => {
           mockHandleSlashCommand,
           false,
           () => 'vscode' as EditorType,
-          () => {},
           () => Promise.resolve(),
           false,
           () => {},

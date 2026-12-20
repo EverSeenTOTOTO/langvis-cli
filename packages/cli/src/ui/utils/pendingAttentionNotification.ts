@@ -31,7 +31,6 @@ function keyFromReactNode(node: ReactNode): string {
 export function getPendingAttentionNotification(
   pendingHistoryItems: HistoryItemWithoutId[],
   commandConfirmationRequest: ConfirmationRequest | null,
-  authConsentRequest: ConfirmationRequest | null,
   permissionConfirmationRequest: PermissionConfirmationRequest | null,
   hasConfirmUpdateExtensionRequests: boolean,
   hasLoopDetectionConfirmationRequest: boolean,
@@ -72,18 +71,6 @@ export function getPendingAttentionNotification(
         type: 'attention',
         heading: 'Confirmation required',
         detail: 'A command is waiting for your confirmation.',
-      },
-    };
-  }
-
-  if (authConsentRequest) {
-    const promptKey = keyFromReactNode(authConsentRequest.prompt);
-    return {
-      key: `auth_consent:${promptKey}`,
-      event: {
-        type: 'attention',
-        heading: 'Authentication confirmation required',
-        detail: 'Authentication is waiting for your confirmation.',
       },
     };
   }

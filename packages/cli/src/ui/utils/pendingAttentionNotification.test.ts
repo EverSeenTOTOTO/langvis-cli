@@ -32,7 +32,6 @@ describe('getPendingAttentionNotification', () => {
       ],
       null,
       null,
-      null,
       false,
       false,
     );
@@ -68,7 +67,6 @@ describe('getPendingAttentionNotification', () => {
       ],
       null,
       null,
-      null,
       false,
       false,
     );
@@ -81,24 +79,11 @@ describe('getPendingAttentionNotification', () => {
     });
   });
 
-  it('uses request content in command/auth keys', () => {
+  it('uses request content in command keys', () => {
     const commandNotification = getPendingAttentionNotification(
       [],
       {
         prompt: 'Approve command?',
-        onConfirm: () => {},
-      },
-      null,
-      null,
-      false,
-      false,
-    );
-
-    const authNotification = getPendingAttentionNotification(
-      [],
-      null,
-      {
-        prompt: 'Authorize sign-in?',
         onConfirm: () => {},
       },
       null,
@@ -108,7 +93,5 @@ describe('getPendingAttentionNotification', () => {
 
     expect(commandNotification?.key).toContain('command_confirmation:');
     expect(commandNotification?.key).toContain('Approve command?');
-    expect(authNotification?.key).toContain('auth_consent:');
-    expect(authNotification?.key).toContain('Authorize sign-in?');
   });
 });

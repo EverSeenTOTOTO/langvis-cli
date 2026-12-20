@@ -12,7 +12,6 @@ import {
   MessageSenderType,
   logUserPrompt,
   GitService,
-  UnauthorizedError,
   UserPromptEvent,
   uiTelemetryService,
   DEFAULT_GEMINI_FLASH_MODEL,
@@ -233,7 +232,6 @@ export const useGeminiStream = (
   ) => Promise<SlashCommandProcessorResult | false>,
   shellModeActive: boolean,
   getPreferredEditor: () => EditorType | undefined,
-  onAuthError: (error: string) => void,
   _performMemoryRefresh: () => Promise<void>,
   modelSwitchedFromQuotaError: boolean,
   setModelSwitchedFromQuotaError: React.Dispatch<React.SetStateAction<boolean>>,
@@ -1828,9 +1826,7 @@ export const useGeminiStream = (
               }
             } catch (error: unknown) {
               spanMetadata.error = error;
-              if (error instanceof UnauthorizedError) {
-                onAuthError('Session expired or is unauthorized.');
-              } else if (
+              if (
                 // Suppress ValidationRequiredError if it was marked as handled (e.g. user clicked change_auth or cancelled)
                 error instanceof ValidationRequiredError &&
                 error.userHandled
@@ -1871,7 +1867,6 @@ export const useGeminiStream = (
       setPendingHistoryItem,
       setInitError,
       geminiClient,
-      onAuthError,
       config,
       startNewPrompt,
       getPromptCount,

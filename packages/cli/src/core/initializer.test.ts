@@ -12,7 +12,6 @@ import {
   logCliConfiguration,
   type Config,
 } from '@google/gemini-cli-core';
-import { performInitialAuth } from './auth.js';
 import { validateTheme } from './theme.js';
 import { type LoadedSettings } from '../config/settings.js';
 
@@ -30,10 +29,6 @@ vi.mock('@google/gemini-cli-core', async (importOriginal) => {
     IdeConnectionEvent: vi.fn(),
   };
 });
-
-vi.mock('./auth.js', () => ({
-  performInitialAuth: vi.fn(),
-}));
 
 vi.mock('./theme.js', () => ({
   validateTheme: vi.fn(),
@@ -58,13 +53,7 @@ describe('initializer', () => {
       getGeminiMdFileCount: vi.fn().mockReturnValue(5),
     };
     mockSettings = {
-      merged: {
-        security: {
-          auth: {
-            selectedType: 'oauth',
-          },
-        },
-      },
+      merged: {},
     } as unknown as LoadedSettings;
     mockIdeClient = {
       connect: vi.fn(),
@@ -72,10 +61,6 @@ describe('initializer', () => {
     vi.mocked(IdeClient.getInstance).mockResolvedValue(
       mockIdeClient as unknown as IdeClient,
     );
-    vi.mocked(performInitialAuth).mockResolvedValue({
-      authError: null,
-      accountSuspensionInfo: null,
-    });
     vi.mocked(validateTheme).mockReturnValue(null);
   });
 
@@ -86,13 +71,9 @@ describe('initializer', () => {
     );
 
     expect(result).toEqual({
-      authError: null,
-      accountSuspensionInfo: null,
       themeError: null,
-      shouldOpenAuthDialog: false,
       geminiMdFileCount: 5,
     });
-    expect(performInitialAuth).toHaveBeenCalledWith(mockConfig, 'oauth');
     expect(validateTheme).toHaveBeenCalledWith(mockSettings);
     expect(logCliConfiguration).toHaveBeenCalled();
     expect(IdeClient.getInstance).not.toHaveBeenCalled();
@@ -109,10 +90,7 @@ describe('initializer', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(result).toEqual({
-      authError: null,
-      accountSuspensionInfo: null,
       themeError: null,
-      shouldOpenAuthDialog: false,
       geminiMdFileCount: 5,
     });
     expect(IdeClient.getInstance).toHaveBeenCalled();
@@ -121,30 +99,6 @@ describe('initializer', () => {
       mockConfig as unknown as Config,
       expect.any(Object),
     );
-  });
-
-  it('should handle auth error', async () => {
-    vi.mocked(performInitialAuth).mockResolvedValue({
-      authError: 'Auth failed',
-      accountSuspensionInfo: null,
-    });
-    const result = await initializeApp(
-      mockConfig as unknown as Config,
-      mockSettings,
-    );
-
-    expect(result.authError).toBe('Auth failed');
-    expect(result.shouldOpenAuthDialog).toBe(true);
-  });
-
-  it('should handle undefined auth type', async () => {
-    mockSettings.merged.security.auth.selectedType = undefined;
-    const result = await initializeApp(
-      mockConfig as unknown as Config,
-      mockSettings,
-    );
-
-    expect(result.shouldOpenAuthDialog).toBe(true);
   });
 
   it('should handle theme error', async () => {

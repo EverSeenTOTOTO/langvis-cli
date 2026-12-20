@@ -32,8 +32,6 @@ import {
 import { ConfigContext } from './contexts/ConfigContext.js';
 import {
   type HistoryItem,
-  AuthState,
-  type ConfirmationRequest,
   type PermissionConfirmationRequest,
   MessageType,
   StreamingState,
@@ -54,19 +52,15 @@ import {
   ideContextStore,
   getErrorMessage,
   getAllGeminiMdFilenames,
-  AuthType,
-  clearCachedCredentialFile,
   type ResumedSessionData,
   recordExitFail,
   ShellExecutionService,
-  saveApiKey,
   debugLogger,
   isValidEditorType,
   coreEvents,
   CoreEvent,
   flattenMemory,
   type MemoryChangedPayload,
-  writeToStdout,
   disableMouseEvents,
   enterAlternateScreen,
   enableMouseEvents,
@@ -76,10 +70,7 @@ import {
   SessionStartSource,
   SessionEndReason,
   generateSummary,
-  type ConsentRequestPayload,
   type AgentsDiscoveredPayload,
-  ChangeAuthRequestedError,
-  ProjectIdRequiredError,
   buildUserSteeringHintPrompt,
   LegacyAgentProtocol,
   type InjectionSource,
@@ -87,12 +78,10 @@ import {
   bindLangvisRecordListener,
   getLangvisConversationRecord,
 } from '@google/gemini-cli-core';
-import { validateAuthMethod } from '../config/auth.js';
 import process from 'node:process';
 import { useHistory } from './hooks/useHistoryManager.js';
 import { useMemoryMonitor } from './hooks/useMemoryMonitor.js';
 import { useThemeCommand } from './hooks/useThemeCommand.js';
-import { useAuthCommand } from './auth/useAuth.js';
 import { useEditorSettings } from './hooks/useEditorSettings.js';
 import { useSettingsCommand } from './hooks/useSettingsCommand.js';
 import { useModelCommand } from './hooks/useModelCommand.js';
@@ -116,7 +105,6 @@ import { useGeminiStream } from './hooks/useGeminiStream.js';
 import { useAgentStream } from './hooks/useAgentStream.js';
 import { type BackgroundTask } from './hooks/useExecutionLifecycle.js';
 import { useVim } from './hooks/vim.js';
-import { type LoadableSettingScope } from '../config/settings.js';
 import { type InitializationResult } from '../core/initializer.js';
 import { startAutoMemoryIfEnabled } from '../utils/autoMemory.js';
 import { useFocus } from './hooks/useFocus.js';
@@ -252,7 +240,6 @@ export const AppContainer = (props: AppContainerProps) => {
   const [quittingMessages, setQuittingMessages] = useState<
     HistoryItem[] | null
   >(null);
-  const [showPrivacyNotice, setShowPrivacyNotice] = useState<boolean>(false);
   const [themeError, setThemeError] = useState<string | null>(
     initializationResult.themeError,
   );
@@ -267,8 +254,6 @@ export const AppContainer = (props: AppContainerProps) => {
   const toggleBackgroundTasksRef = useRef<() => void>(() => {});
   const isBackgroundTaskVisibleRef = useRef<boolean>(false);
   const backgroundTasksRef = useRef<Map<number, BackgroundTask>>(new Map());
-
-  const [adminSettingsChanged, setAdminSettingsChanged] = useState(false);
 
   const [expandedTools, setExpandedTools] = useState<Set<string>>(new Set());
 
@@ -520,23 +505,14 @@ export const AppContainer = (props: AppContainerProps) => {
       setSettingsNonce((prev) => prev + 1);
     };
 
-    const handleAdminSettingsChanged = () => {
-      setAdminSettingsChanged(true);
-    };
-
     const handleAgentsDiscovered = (payload: AgentsDiscoveredPayload) => {
       setNewAgents(payload.agents);
     };
 
     coreEvents.on(CoreEvent.SettingsChanged, handleSettingsChanged);
-    coreEvents.on(CoreEvent.AdminSettingsChanged, handleAdminSettingsChanged);
     coreEvents.on(CoreEvent.AgentsDiscovered, handleAgentsDiscovered);
     return () => {
       coreEvents.off(CoreEvent.SettingsChanged, handleSettingsChanged);
-      coreEvents.off(
-        CoreEvent.AdminSettingsChanged,
-        handleAdminSettingsChanged,
-      );
       coreEvents.off(CoreEvent.AgentsDiscovered, handleAgentsDiscovered);
     };
   }, [settings]);
@@ -658,39 +634,6 @@ export const AppContainer = (props: AppContainerProps) => {
   );
   // Poll for terminal background color changes to auto-switch theme
   useTerminalTheme(handleThemeSelect, config, refreshStatic);
-  const {
-    authState,
-    setAuthState,
-    authError,
-    onAuthError,
-    apiKeyDefaultValue,
-    reloadApiKey,
-    accountSuspensionInfo,
-    setAccountSuspensionInfo,
-  } = useAuthCommand(
-    settings,
-    config,
-    initializationResult.authError,
-    initializationResult.accountSuspensionInfo,
-  );
-  const [authContext, setAuthContext] = useState<{ requiresRestart?: boolean }>(
-    {},
-  );
-
-  useEffect(() => {
-    if (authState === AuthState.Authenticated && authContext.requiresRestart) {
-      setAuthState(AuthState.AwaitingLoginRestart);
-      setAuthContext({});
-    }
-  }, [authState, authContext, setAuthState]);
-
-  // Derive auth state variables for backward compatibility with UIStateContext
-  const isAuthDialogOpen = authState === AuthState.Updating;
-  // TODO: Consider handling other auth types that should also skip the blocking screen
-  const isAuthenticating =
-    authState === AuthState.Unauthenticated &&
-    settings.merged.security.auth.selectedType !== AuthType.USE_GEMINI;
-
   // Session browser and resume functionality
   const isGeminiClientInitialized = config.getGeminiClient()?.isInitialized();
 
@@ -701,7 +644,6 @@ export const AppContainer = (props: AppContainerProps) => {
     isGeminiClientInitialized,
     setQuittingMessages,
     resumedSessionData,
-    isAuthenticating,
   });
   const {
     isSessionBrowserOpen,
@@ -717,128 +659,6 @@ export const AppContainer = (props: AppContainerProps) => {
     },
     [handleDeleteSessionSync],
   );
-
-  // Create handleAuthSelect wrapper for backward compatibility
-  const handleAuthSelect = useCallback(
-    async (authType: AuthType | undefined, scope: LoadableSettingScope) => {
-      if (authType) {
-        if (authType === AuthType.LOGIN_WITH_GOOGLE) {
-          setAuthContext({ requiresRestart: true });
-        } else {
-          setAuthContext({});
-        }
-        await clearCachedCredentialFile();
-        settings.setValue(scope, 'security.auth.selectedType', authType);
-
-        try {
-          config.setRemoteAdminSettings(undefined);
-          await config.refreshAuth(authType);
-          setAuthState(AuthState.Authenticated);
-        } catch (e) {
-          if (e instanceof ChangeAuthRequestedError) {
-            return;
-          }
-          if (e instanceof ProjectIdRequiredError) {
-            // OAuth succeeded but account setup requires project ID
-            // Show the error message directly without "Failed to authenticate" prefix
-            onAuthError(getErrorMessage(e));
-            return;
-          }
-          onAuthError(
-            `Failed to authenticate: ${e instanceof Error ? e.message : String(e)}`,
-          );
-          return;
-        }
-
-        if (
-          authType === AuthType.LOGIN_WITH_GOOGLE &&
-          config.isBrowserLaunchSuppressed()
-        ) {
-          writeToStdout(`
-----------------------------------------------------------------
-Logging in with Google... Restarting langvis CLI to continue.
-----------------------------------------------------------------
-          `);
-          await relaunchApp();
-        }
-      }
-      setAuthState(AuthState.Authenticated);
-    },
-    [settings, config, setAuthState, onAuthError, setAuthContext],
-  );
-
-  const handleApiKeySubmit = useCallback(
-    async (apiKey: string) => {
-      try {
-        onAuthError(null);
-        if (!apiKey.trim()) {
-          onAuthError('API key cannot be empty or whitespace only.');
-          return;
-        }
-
-        await saveApiKey(apiKey);
-        await reloadApiKey();
-        await config.refreshAuth(AuthType.USE_GEMINI);
-        setAuthState(AuthState.Authenticated);
-      } catch (e) {
-        onAuthError(
-          `Failed to save API key: ${e instanceof Error ? e.message : String(e)}`,
-        );
-      }
-    },
-    [setAuthState, onAuthError, reloadApiKey, config],
-  );
-
-  const handleApiKeyCancel = useCallback(() => {
-    // Go back to auth method selection
-    setAuthState(AuthState.Updating);
-  }, [setAuthState]);
-
-  // Check for enforced auth type mismatch
-  useEffect(() => {
-    if (
-      settings.merged.security.auth.enforcedType &&
-      settings.merged.security.auth.selectedType &&
-      settings.merged.security.auth.enforcedType !==
-        settings.merged.security.auth.selectedType
-    ) {
-      onAuthError(
-        `Authentication is enforced to be ${settings.merged.security.auth.enforcedType}, but you are currently using ${settings.merged.security.auth.selectedType}.`,
-      );
-    } else if (
-      settings.merged.security.auth.selectedType &&
-      !settings.merged.security.auth.useExternal
-    ) {
-      // We skip validation for Gemini API key here because it might be stored
-      // in the keychain, which we can't check synchronously.
-      // The useAuth hook handles validation for this case.
-      if (settings.merged.security.auth.selectedType === AuthType.USE_GEMINI) {
-        return;
-      }
-
-      const authMethod = settings.merged.security.auth.selectedType;
-      void (async () => {
-        try {
-          const error = await validateAuthMethod(authMethod);
-          if (
-            error &&
-            authMethod === settings.merged.security.auth.selectedType
-          ) {
-            onAuthError(error);
-          }
-        } catch (e) {
-          if (authMethod === settings.merged.security.auth.selectedType) {
-            onAuthError(getErrorMessage(e));
-          }
-        }
-      })();
-    }
-  }, [
-    settings.merged.security.auth.selectedType,
-    settings.merged.security.auth.enforcedType,
-    settings.merged.security.auth.useExternal,
-    onAuthError,
-  ]);
 
   const { isModelDialogOpen, openModelDialog, closeModelDialog } =
     useModelCommand();
@@ -865,10 +685,8 @@ Logging in with Google... Restarting langvis CLI to continue.
 
   const slashCommandActions = useMemo(
     () => ({
-      openAuthDialog: () => setAuthState(AuthState.Updating),
       openThemeDialog,
       openEditorDialog,
-      openPrivacyNotice: () => setShowPrivacyNotice(true),
       openSettingsDialog,
       openSessionBrowser,
       openModelDialog,
@@ -904,7 +722,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       setText: stableSetText,
     }),
     [
-      setAuthState,
       openThemeDialog,
       closeThemeDialog,
       openEditorDialog,
@@ -915,7 +732,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       openAgentConfigDialog,
       setQuittingMessages,
       setDebugMessage,
-      setShowPrivacyNotice,
       setCorgiMode,
       openPermissionsDialog,
       addConfirmUpdateExtensionRequest,
@@ -947,27 +763,8 @@ Logging in with Google... Restarting langvis CLI to continue.
     setCustomDialog,
   );
 
-  const [authConsentRequest, setAuthConsentRequest] =
-    useState<ConfirmationRequest | null>(null);
   const [permissionConfirmationRequest, setPermissionConfirmationRequest] =
     useState<PermissionConfirmationRequest | null>(null);
-
-  useEffect(() => {
-    const handleConsentRequest = (payload: ConsentRequestPayload) => {
-      setAuthConsentRequest({
-        prompt: payload.prompt,
-        onConfirm: (confirmed: boolean) => {
-          setAuthConsentRequest(null);
-          payload.onConfirm(confirmed);
-        },
-      });
-    };
-
-    coreEvents.on(CoreEvent.ConsentRequest, handleConsentRequest);
-    return () => {
-      coreEvents.off(CoreEvent.ConsentRequest, handleConsentRequest);
-    };
-  }, []);
 
   const performMemoryRefresh = useCallback(async () => {
     historyManager.addItem(
@@ -1108,7 +905,6 @@ Logging in with Google... Restarting langvis CLI to continue.
         handleSlashCommand,
         shellModeActive,
         getPreferredEditor,
-        onAuthError,
         performMemoryRefresh,
         modelSwitchedFromQuotaError,
         setModelSwitchedFromQuotaError,
@@ -1524,11 +1320,8 @@ Logging in with Google... Restarting langvis CLI to continue.
       initialPrompt &&
       isConfigInitialized &&
       !initialPromptSubmitted.current &&
-      !isAuthenticating &&
-      !isAuthDialogOpen &&
       !isThemeDialogOpen &&
       !isEditorDialogOpen &&
-      !showPrivacyNotice &&
       geminiClient?.isInitialized?.()
     ) {
       void handleFinalSubmit(initialPrompt);
@@ -1538,11 +1331,8 @@ Logging in with Google... Restarting langvis CLI to continue.
     initialPrompt,
     isConfigInitialized,
     handleFinalSubmit,
-    isAuthenticating,
-    isAuthDialogOpen,
     isThemeDialogOpen,
     isEditorDialogOpen,
-    showPrivacyNotice,
     geminiClient,
   ]);
 
@@ -2070,18 +1860,10 @@ Logging in with Google... Restarting langvis CLI to continue.
 
   const nightly = props.version.includes('nightly');
 
-  const isAwaitingLoginRestart = authState === AuthState.AwaitingLoginRestart;
-  const loginRestartMessage =
-    settings.merged.security.auth.selectedType === AuthType.USE_VERTEX_AI
-      ? 'Authenticating to Vertex AI in Cloud Shell requires a restart to apply project settings.'
-      : undefined;
-
   const dialogsVisible =
     isFolderTrustDialogOpen ||
     isPolicyUpdateDialogOpen ||
-    adminSettingsChanged ||
     !!commandConfirmationRequest ||
-    !!authConsentRequest ||
     !!permissionConfirmationRequest ||
     !!customDialog ||
     confirmUpdateExtensionRequests.length > 0 ||
@@ -2092,14 +1874,9 @@ Logging in with Google... Restarting langvis CLI to continue.
     isVoiceModelDialogOpen ||
     isAgentConfigDialogOpen ||
     isPermissionsDialogOpen ||
-    isAuthenticating ||
-    isAuthDialogOpen ||
     isEditorDialogOpen ||
-    showPrivacyNotice ||
     showIdeRestartPrompt ||
     isSessionBrowserOpen ||
-    authState === AuthState.AwaitingApiKeyInput ||
-    isAwaitingLoginRestart ||
     !!newAgents;
 
   const hasPendingToolConfirmation = useMemo(
@@ -2115,7 +1892,6 @@ Logging in with Google... Restarting langvis CLI to continue.
   const hasPendingActionRequired =
     hasPendingToolConfirmation ||
     !!commandConfirmationRequest ||
-    !!authConsentRequest ||
     hasConfirmUpdateExtensionRequests ||
     hasLoopDetectionConfirmationRequest ||
     !!customDialog;
@@ -2214,7 +1990,6 @@ Logging in with Google... Restarting langvis CLI to continue.
     hasPendingActionRequired,
     pendingHistoryItems,
     commandConfirmationRequest,
-    authConsentRequest,
     permissionConfirmationRequest,
     hasConfirmUpdateExtensionRequests,
     hasLoopDetectionConfirmationRequest,
@@ -2333,18 +2108,9 @@ Logging in with Google... Restarting langvis CLI to continue.
       isThemeDialogOpen,
 
       themeError,
-      isAuthenticating,
       isConfigInitialized,
-      authError,
-      accountSuspensionInfo,
-      isAuthDialogOpen,
-      isAwaitingApiKeyInput: authState === AuthState.AwaitingApiKeyInput,
-      isAwaitingLoginRestart,
-      loginRestartMessage,
-      apiKeyDefaultValue,
       editorError,
       isEditorDialogOpen,
-      showPrivacyNotice,
       mouseMode,
       corgiMode,
       debugMessage,
@@ -2363,7 +2129,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       pendingSlashCommandHistoryItems,
       commandContext,
       commandConfirmationRequest,
-      authConsentRequest,
       confirmUpdateExtensionRequests,
       loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
@@ -2438,7 +2203,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       activeBackgroundTaskPid,
       backgroundTaskHeight,
       isBackgroundTaskListOpen,
-      adminSettingsChanged,
       newAgents,
       showIsExpandableHint,
       hintMode:
@@ -2449,14 +2213,9 @@ Logging in with Google... Restarting langvis CLI to continue.
       isThemeDialogOpen,
 
       themeError,
-      isAuthenticating,
       isConfigInitialized,
-      authError,
-      accountSuspensionInfo,
-      isAuthDialogOpen,
       editorError,
       isEditorDialogOpen,
-      showPrivacyNotice,
       mouseMode,
       corgiMode,
       debugMessage,
@@ -2475,7 +2234,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       pendingSlashCommandHistoryItems,
       commandContext,
       commandConfirmationRequest,
-      authConsentRequest,
       confirmUpdateExtensionRequests,
       loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
@@ -2542,10 +2300,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       embeddedShellFocused,
       showDebugProfiler,
       customDialog,
-      apiKeyDefaultValue,
-      authState,
-      isAwaitingLoginRestart,
-      loginRestartMessage,
       transientMessage,
       bannerData,
       bannerVisible,
@@ -2555,16 +2309,10 @@ Logging in with Google... Restarting langvis CLI to continue.
       isBackgroundTaskListOpen,
       activeBackgroundTaskPid,
       backgroundTasks,
-      adminSettingsChanged,
       showIsExpandableHint,
       elicitationDialog,
       newAgents,
     ],
-  );
-
-  const exitPrivacyNotice = useCallback(
-    () => setShowPrivacyNotice(false),
-    [setShowPrivacyNotice],
   );
 
   const uiActions: UIActions = useMemo(
@@ -2572,12 +2320,8 @@ Logging in with Google... Restarting langvis CLI to continue.
       handleThemeSelect,
       closeThemeDialog,
       handleThemeHighlight,
-      handleAuthSelect,
-      setAuthState,
-      onAuthError,
       handleEditorSelect,
       exitEditorDialog,
-      exitPrivacyNotice,
       closeSettingsDialog,
       closeModelDialog,
       openVoiceModelDialog,
@@ -2602,8 +2346,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       setQueueErrorMessage,
       addMessage,
       popAllMessages,
-      handleApiKeySubmit,
-      handleApiKeyCancel,
       setBannerVisible,
       setShortcutsHelpVisible,
       setCleanUiDetailsVisible,
@@ -2614,11 +2356,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       dismissBackgroundTask,
       setActiveBackgroundTaskPid,
       setIsBackgroundTaskListOpen,
-      setAuthContext,
-      dismissLoginRestart: () => {
-        setAuthContext({});
-        setAuthState(AuthState.Updating);
-      },
       onHintInput: () => {},
       onHintBackspace: () => {},
       onHintClear: () => {},
@@ -2656,10 +2393,6 @@ Logging in with Google... Restarting langvis CLI to continue.
         setNewAgents(null);
       },
       getPreferredEditor,
-      clearAccountSuspension: () => {
-        setAccountSuspensionInfo(null);
-        setAuthState(AuthState.Updating);
-      },
       setVoiceModeEnabled: (value: boolean) => {
         setVoiceModeEnabled(value);
       },
@@ -2668,12 +2401,8 @@ Logging in with Google... Restarting langvis CLI to continue.
       handleThemeSelect,
       closeThemeDialog,
       handleThemeHighlight,
-      handleAuthSelect,
-      setAuthState,
-      onAuthError,
       handleEditorSelect,
       exitEditorDialog,
-      exitPrivacyNotice,
       closeSettingsDialog,
       closeModelDialog,
       openVoiceModelDialog,
@@ -2698,8 +2427,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       setQueueErrorMessage,
       addMessage,
       popAllMessages,
-      handleApiKeySubmit,
-      handleApiKeyCancel,
       setBannerVisible,
       setShortcutsHelpVisible,
       setCleanUiDetailsVisible,
@@ -2710,8 +2437,6 @@ Logging in with Google... Restarting langvis CLI to continue.
       dismissBackgroundTask,
       setActiveBackgroundTaskPid,
       setIsBackgroundTaskListOpen,
-      setAuthContext,
-      setAccountSuspensionInfo,
       newAgents,
       config,
       historyManager,

@@ -712,9 +712,7 @@ export async function loadCliConfig(
           'YOLO mode is disabled by the "disableYolo" setting.',
         );
       }
-      throw new FatalConfigError(
-        getAdminErrorMessage('YOLO mode', undefined /* config */),
-      );
+      throw new FatalConfigError(getAdminErrorMessage('YOLO mode'));
     }
   } else if (approvalMode === ApprovalMode.YOLO) {
     debugLogger.warn(
@@ -849,7 +847,6 @@ export async function loadCliConfig(
     if (result.blockedServerNames && result.blockedServerNames.length > 0) {
       const message = getAdminBlockedMcpServersMessage(
         result.blockedServerNames,
-        undefined,
       );
       coreEvents.emitConsoleLog('warn', message);
     }

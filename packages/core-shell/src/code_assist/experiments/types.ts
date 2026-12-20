@@ -6,6 +6,11 @@
 
 import type { ClientMetadata } from '../types.js';
 
+export interface Experiments {
+  flags: Record<string, Flag>;
+  experimentIds: number[];
+}
+
 export interface ListExperimentsRequest {
   project: string;
   metadata?: ClientMetadata;

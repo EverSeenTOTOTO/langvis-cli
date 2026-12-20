@@ -34,10 +34,7 @@ export async function runDeferredCommand(settings: MergedSettings) {
   const commandName = deferredCommand.commandName;
 
   if (commandName === 'mcp' && adminSettings?.mcp?.enabled === false) {
-    coreEvents.emitFeedback(
-      'error',
-      getAdminErrorMessage('MCP', undefined /* config */),
-    );
+    coreEvents.emitFeedback('error', getAdminErrorMessage('MCP'));
     await runExitCleanup();
     process.exit(ExitCodes.FATAL_CONFIG_ERROR);
   }
@@ -46,19 +43,13 @@ export async function runDeferredCommand(settings: MergedSettings) {
     commandName === 'extensions' &&
     adminSettings?.extensions?.enabled === false
   ) {
-    coreEvents.emitFeedback(
-      'error',
-      getAdminErrorMessage('Extensions', undefined /* config */),
-    );
+    coreEvents.emitFeedback('error', getAdminErrorMessage('Extensions'));
     await runExitCleanup();
     process.exit(ExitCodes.FATAL_CONFIG_ERROR);
   }
 
   if (commandName === 'skills' && adminSettings?.skills?.enabled === false) {
-    coreEvents.emitFeedback(
-      'error',
-      getAdminErrorMessage('Agent skills', undefined /* config */),
-    );
+    coreEvents.emitFeedback('error', getAdminErrorMessage('Agent skills'));
     await runExitCleanup();
     process.exit(ExitCodes.FATAL_CONFIG_ERROR);
   }
