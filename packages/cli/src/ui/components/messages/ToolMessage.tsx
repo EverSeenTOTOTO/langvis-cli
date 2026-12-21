@@ -5,7 +5,7 @@
  */
 
 import type React from 'react';
-import { Box } from 'ink';
+import { Box, Text } from 'ink';
 import type { IndividualToolCallDisplay } from '../../types.js';
 import { StickyHeader } from '../StickyHeader.js';
 import { ToolResultDisplay } from './ToolResultDisplay.js';
@@ -16,11 +16,23 @@ import {
   McpProgressIndicator,
   type TextEmphasis,
 } from './ToolShared.js';
-import { CoreToolCallStatus, Kind } from '@google/gemini-cli-core';
+import {
+  CoreToolCallStatus,
+  Kind,
+  isSubagentProgress,
+} from '@google/gemini-cli-core';
 import { SUBAGENT_MAX_LINES } from '../../constants.js';
 import { useToolActions } from '../../contexts/ToolActionsContext.js';
+import { theme } from '../../semantic-colors.js';
 
 export type { TextEmphasis };
+
+/** diff 类产出（编辑调用的要点）——收起时也留着，别的产出等展开再看。 */
+function isDiffResult(resultDisplay: string | object | undefined): boolean {
+  if (typeof resultDisplay !== 'object' || resultDisplay === null) return false;
+  const record = resultDisplay as { fileDiff?: unknown; type?: unknown };
+  return 'fileDiff' in record || record.type === 'diff';
+}
 
 export interface ToolMessageProps extends IndividualToolCallDisplay {
   availableTerminalHeight?: number;
@@ -36,6 +48,7 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
   callId,
   name,
   description,
+  display,
   resultDisplay,
   status,
   kind,
@@ -56,6 +69,15 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
   const isExpanded =
     (isExpandedInContext ? isExpandedInContext(callId) : false) ||
     availableTerminalHeight === undefined;
+
+  // 收起时只留标题行：产出正文要展开（Ctrl+O）才看。
+  // 不藏的四类：失败原因、diff（编辑调用的要点）、子 agent 的卡片与进度。
+  const showResult =
+    isExpanded ||
+    status === CoreToolCallStatus.Error ||
+    kind === Kind.Agent ||
+    isDiffResult(resultDisplay) ||
+    isSubagentProgress(resultDisplay);
 
   const safeTerminalWidth = Math.max(0, Math.floor(terminalWidth || 0));
 
@@ -103,18 +125,27 @@ export const ToolMessage: React.FC<ToolMessageProps> = ({
             barWidth={20}
           />
         )}
-        <ToolResultDisplay
-          resultDisplay={resultDisplay}
-          availableTerminalHeight={availableTerminalHeight}
-          terminalWidth={safeTerminalWidth}
-          renderOutputAsMarkdown={renderOutputAsMarkdown}
-          maxLines={
-            kind === Kind.Agent && availableTerminalHeight !== undefined
-              ? SUBAGENT_MAX_LINES
-              : undefined
-          }
-          overflowDirection={kind === Kind.Agent ? 'bottom' : 'top'}
-        />
+        {!showResult && display?.resultSummary && (
+          <Box height={1} overflow="hidden">
+            <Text color={theme.text.secondary} wrap="truncate-end">
+              → {display.resultSummary}
+            </Text>
+          </Box>
+        )}
+        {showResult && (
+          <ToolResultDisplay
+            resultDisplay={resultDisplay}
+            availableTerminalHeight={availableTerminalHeight}
+            terminalWidth={safeTerminalWidth}
+            renderOutputAsMarkdown={renderOutputAsMarkdown}
+            maxLines={
+              kind === Kind.Agent && availableTerminalHeight !== undefined
+                ? SUBAGENT_MAX_LINES
+                : undefined
+            }
+            overflowDirection={kind === Kind.Agent ? 'bottom' : 'top'}
+          />
+        )}
       </Box>
     </>
   );

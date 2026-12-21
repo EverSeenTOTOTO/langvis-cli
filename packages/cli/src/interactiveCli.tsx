@@ -21,6 +21,7 @@ import {
   type ResumedSessionData,
   coreEvents,
   createWorkingStdio,
+  isTmux,
   disableMouseEvents,
   enableMouseEvents,
   disableLineWrapping,
@@ -93,7 +94,10 @@ export async function startInteractiveUI(
   });
   consolePatcher.patch();
 
-  const { stdout: inkStdout, stderr: inkStderr } = createWorkingStdio();
+  // 每帧包上同步输出序列：tmux 不认 DEC 2026，走 DCS 转义（wrapWithSynchronizedOutput 按环境选）
+  const { stdout: inkStdout, stderr: inkStderr } = createWorkingStdio({
+    synchronizedOutput: process.platform !== 'win32' || isTmux(),
+  });
 
   const isShpool = !!process.env['SHPOOL_SESSION_NAME'];
 

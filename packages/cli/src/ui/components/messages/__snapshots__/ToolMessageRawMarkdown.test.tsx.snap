@@ -20,7 +20,6 @@ exports[`<ToolMessage /> - Raw Markdown Display Snapshots > renders with renderM
 "╭──────────────────────────────────────────────────────────────────────────────╮
 │ ✓  test-tool A tool for testing                                              │
 │                                                                              │
-│ Test bold and code markdown                                                  │
 "
 `;
 
@@ -36,7 +35,6 @@ exports[`<ToolMessage /> - Raw Markdown Display Snapshots > renders with renderM
 "╭──────────────────────────────────────────────────────────────────────────────╮
 │ ✓  test-tool A tool for testing                                              │
 │                                                                              │
-│ Test bold and code markdown                                                  │
 "
 `;
 

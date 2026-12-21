@@ -57,6 +57,8 @@ describe('ToolOverflowConsistencyChecks: ToolGroupMessage and ToolResultDisplay 
           streamingState: StreamingState.Idle,
           constrainHeight: true,
         },
+        // 收起态只留标题与一行摘要：正文要展开才渲染，溢出也就只在展开态上报
+        toolActions: { isExpanded: () => true },
         config: makeFakeConfig({ useAlternateBuffer: true }),
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       },

@@ -171,9 +171,6 @@ function buildUserSteeringHintPrompt(hintText: string): string {
   return `User steering update:\n<user_input>\n${cleanHint}\n</user_input>\n${USER_STEERING_INSTRUCTION}`;
 }
 
-const ENTER_SYNCHRONIZED_OUTPUT = '\x1b[?2026h';
-const EXIT_SYNCHRONIZED_OUTPUT = '\x1b[?2026l';
-
 /**
  * Erases only the visible viewport and moves the cursor to the top-left corner.
  *
@@ -630,7 +627,6 @@ export const AppContainer = (props: AppContainerProps) => {
         corkStdout();
         discardCorkedStdoutBuffer(stdout);
         isRefreshingStaticRef.current = true;
-        stdout.write(ENTER_SYNCHRONIZED_OUTPUT);
       }
       // Only clear the viewport so the terminal's scrollback is preserved.
       stdout.write(CLEAR_VIEWPORT);
@@ -658,11 +654,9 @@ export const AppContainer = (props: AppContainerProps) => {
         stdout.columns !== lastRefreshedColumnsRef.current
       ) {
         discardCorkedStdoutBuffer(stdout);
-        stdout.write(EXIT_SYNCHRONIZED_OUTPUT);
         uncorkStdout();
         return;
       }
-      stdout.write(EXIT_SYNCHRONIZED_OUTPUT);
       uncorkStdout();
     }
   }, [historyRemountKey, stdout, uncorkStdout]);
@@ -1391,10 +1385,7 @@ export const AppContainer = (props: AppContainerProps) => {
     return () => {
       stdout.off('resize', handleResizeStart);
       clearResizeDebounceTimer();
-      if (isRefreshingStaticRef.current) {
-        isRefreshingStaticRef.current = false;
-        stdout.write(EXIT_SYNCHRONIZED_OUTPUT);
-      }
+      isRefreshingStaticRef.current = false;
       uncorkStdout();
     };
   }, [

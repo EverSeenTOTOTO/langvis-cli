@@ -689,17 +689,24 @@ export class LangvisSession {
         ) {
           return [];
         }
-        return [
-          {
-            ...base,
-            id: id(),
-            type: 'tool_response',
-            requestId: ev.callId,
-            name: ev.toolName,
-            content: [{ type: 'text', text: summarizeOutput(ev.output) }],
-            display: { resultSummary: summarizeOutput(ev.output) },
-          },
-        ];
+        {
+          const shown = toolResultText(ev.output);
+          return [
+            {
+              ...base,
+              id: id(),
+              type: 'tool_response',
+              requestId: ev.callId,
+              name: ev.toolName,
+              content: [{ type: 'text', text: shown.full }],
+              display: {
+                resultSummary: shown.summary,
+                // 展开视图读的是 display.result：不给就只剩标题行，产出整段看不见
+                result: { type: 'text', text: shown.full },
+              },
+            },
+          ];
+        }
 
       case 'tool_error':
         if (
@@ -968,14 +975,35 @@ function rpcStatusOf(code: string | undefined): string {
   }
 }
 
-function summarizeOutput(output: unknown): string {
-  if (typeof output === 'string') return output;
-  try {
-    const s = JSON.stringify(output);
-    return s.length > 500 ? `${s.slice(0, 500)}…` : (s ?? '');
-  } catch {
-    return String(output);
+/**
+ * 工具产出的终端呈现：`summary` 一行，`full` 是展开后看到的全文。
+ * bash 类产出是 `{exitCode, stdout, stderr}`——stdout 按真实换行给，摘要只报退出码与行数；
+ * 其余产出原样转文本。
+ */
+function toolResultText(output: unknown): {
+  summary: string;
+  full: string;
+} {
+  const record = asRecordish(output);
+  const stdout =
+    typeof record?.['stdout'] === 'string' ? record['stdout'] : undefined;
+  if (stdout !== undefined) {
+    const stderr =
+      typeof record?.['stderr'] === 'string' ? record['stderr'] : '';
+    const exitCode = record?.['exitCode'];
+    const full = stderr ? `${stdout}\n${stderr}` : stdout;
+    const exit = typeof exitCode === 'number' ? `exit ${exitCode}` : 'running';
+    return { summary: `${exit} · ${full.split('\n').length} 行`, full };
   }
+  const full =
+    typeof output === 'string'
+      ? output
+      : (JSON.stringify(output, null, 2) ?? '');
+  const firstLine = full.split('\n')[0] ?? '';
+  return {
+    summary: firstLine.length > 100 ? `${firstLine.slice(0, 100)}…` : firstLine,
+    full,
+  };
 }
 
 function asRecordish(v: unknown): Record<string, unknown> | undefined {

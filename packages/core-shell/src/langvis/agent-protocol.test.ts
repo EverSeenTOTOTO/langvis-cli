@@ -197,6 +197,36 @@ describe('LangvisSession —— 帧翻译与续传', () => {
     expect(events.filter((e) => e.type === 'usage')).toEqual([]);
   });
 
+  it('tool_result:display.result 带全文(展开可见),stdout 按真实换行、摘要只报退出码与行数', async () => {
+    const { events, conn } = await connectedSetup();
+    conn.write(
+      runEvents([
+        {
+          type: 'tool_call',
+          callId: 'tc_1',
+          toolName: 'bash',
+          toolArgs: { command: 'ls' },
+        },
+        {
+          type: 'tool_result',
+          callId: 'tc_1',
+          toolName: 'bash',
+          output: { exitCode: 0, stdout: 'bundle\ndocs\npackages', stderr: '' },
+        },
+      ]),
+    );
+    await flush();
+    const response = events.find((e) => e.type === 'tool_response');
+    expect(response).toMatchObject({
+      type: 'tool_response',
+      requestId: 'tc_1',
+      display: {
+        resultSummary: 'exit 0 · 3 行',
+        result: { type: 'text', text: 'bundle\ndocs\npackages' },
+      },
+    });
+  });
+
   it('run_events 推进游标;断线重连带 sinceJob/sinceSeq(最后一条已下发的 seq)', async () => {
     const { session, events, conn, backend } = await connectedSetup();
     conn.write(runEvents([{ type: 'start' }]));

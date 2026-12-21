@@ -497,22 +497,18 @@ describe('MainContent', () => {
         name: 'ASB mode - Constrained height',
         isAlternateBuffer: true,
         constrainHeight: true,
-        shouldShowLine1: false,
         staticAreaMaxItemHeight: 15,
       },
       {
         name: 'Normal mode - Constrained height',
         isAlternateBuffer: false,
         constrainHeight: true,
-        // 没有本地 shell 的专用截断：普通模式下工具输出按静态区上限滚动，首行保留。
-        shouldShowLine1: true,
         staticAreaMaxItemHeight: 15,
       },
       {
         name: 'Normal mode - Unconstrained height',
         isAlternateBuffer: false,
         constrainHeight: false,
-        shouldShowLine1: true,
         staticAreaMaxItemHeight: 15,
       },
     ];
@@ -522,7 +518,6 @@ describe('MainContent', () => {
       async ({
         isAlternateBuffer,
         constrainHeight,
-        shouldShowLine1,
         staticAreaMaxItemHeight,
       }) => {
         vi.mocked(useAlternateBuffer).mockReturnValue(isAlternateBuffer);
@@ -581,16 +576,15 @@ describe('MainContent', () => {
 
         const output = lastFrame();
 
-        // Sanity checks - Use regex with word boundary to avoid matching "Line 10" etc.
+        // 收起（约束高度）时工具正文不渲染——只有标题行，全文要展开（Ctrl+O）才看
         const line1Regex = /\bLine 1\b/;
-        if (shouldShowLine1) {
-          expect(output).toMatch(line1Regex);
-        } else {
+        if (constrainHeight) {
           expect(output).not.toMatch(line1Regex);
+          expect(output).not.toContain('Line 20');
+        } else {
+          expect(output).toMatch(line1Regex);
+          expect(output).toContain('Line 20');
         }
-
-        // All cases should show the last line
-        expect(output).toContain('Line 20');
 
         // Snapshots for visual verification
         expect(output).toMatchSnapshot();
