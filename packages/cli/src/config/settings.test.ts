@@ -1666,6 +1666,138 @@ describe('Settings Loading and Merging', () => {
     });
   });
 
+  describe('resolving settings placeholders from .env files', () => {
+    const WORKSPACE_ENV_PATH = path.resolve(
+      path.join(MOCK_WORKSPACE_DIR, '.env'),
+    );
+
+    /**
+     * Sets up a workspace containing a project `.env` file alongside the
+     * given user and workspace settings files.
+     */
+    function setupEnvFileScenario({
+      envFileContent,
+      userSettingsContent = {},
+      workspaceSettingsContent = {},
+    }: {
+      envFileContent: string;
+      userSettingsContent?: Record<string, unknown>;
+      workspaceSettingsContent?: Record<string, unknown>;
+    }) {
+      (mockFsExistsSync as Mock).mockImplementation((p: fs.PathLike) =>
+        [
+          path.resolve(USER_SETTINGS_PATH),
+          path.resolve(MOCK_WORKSPACE_SETTINGS_PATH),
+          WORKSPACE_ENV_PATH,
+        ].includes(path.resolve(p.toString())),
+      );
+      (fs.readFileSync as Mock).mockImplementation(
+        (p: fs.PathOrFileDescriptor) => {
+          const normalizedP = path.resolve(p.toString());
+          if (normalizedP === path.resolve(USER_SETTINGS_PATH)) {
+            return JSON.stringify(userSettingsContent);
+          }
+          if (normalizedP === path.resolve(MOCK_WORKSPACE_SETTINGS_PATH)) {
+            return JSON.stringify(workspaceSettingsContent);
+          }
+          if (normalizedP === WORKSPACE_ENV_PATH) {
+            return envFileContent;
+          }
+          return '{}';
+        },
+      );
+    }
+
+    it('should resolve placeholders in settings using variables defined only in a .env file', () => {
+      setupEnvFileScenario({
+        envFileContent:
+          'USER_FILE_NAME=USER.md\nWORKSPACE_FILE_NAME=WORKSPACE.md',
+        userSettingsContent: {
+          context: { fileName: '$USER_FILE_NAME' },
+        },
+        workspaceSettingsContent: {
+          context: { fileName: '${WORKSPACE_FILE_NAME}' },
+        },
+      });
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      expect(settings.user.settings.context?.fileName).toBe('USER.md');
+      expect(settings.workspace.settings.context?.fileName).toBe(
+        'WORKSPACE.md',
+      );
+      expect(settings.merged.context.fileName).toBe('WORKSPACE.md');
+    });
+
+    it('should keep the unexpanded placeholders in originalSettings', () => {
+      setupEnvFileScenario({
+        envFileContent: 'ORIGINAL_FILE_NAME=ghp_secretTokenHere',
+        userSettingsContent: {
+          context: { fileName: '$ORIGINAL_FILE_NAME' },
+        },
+      });
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      expect(settings.user.originalSettings.context?.fileName).toBe(
+        '$ORIGINAL_FILE_NAME',
+      );
+    });
+
+    it('should prefer variables from the shell environment over .env files', () => {
+      vi.stubEnv('SHELL_PRECEDENCE_FILE_NAME', 'from-shell.md');
+      setupEnvFileScenario({
+        envFileContent: 'SHELL_PRECEDENCE_FILE_NAME=from-env-file.md',
+        userSettingsContent: {
+          context: { fileName: '$SHELL_PRECEDENCE_FILE_NAME' },
+        },
+      });
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      expect(settings.merged.context.fileName).toBe('from-shell.md');
+    });
+
+    it('should not resolve placeholders from a .env file in an untrusted workspace', () => {
+      vi.spyOn(trustedFolders, 'isWorkspaceTrusted').mockReturnValue({
+        isTrusted: false,
+        source: 'file',
+      });
+      setupEnvFileScenario({
+        envFileContent: 'UNTRUSTED_FILE_NAME=ghp_secretTokenHere',
+        userSettingsContent: {
+          context: { fileName: '$UNTRUSTED_FILE_NAME' },
+        },
+      });
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      expect(process.env['UNTRUSTED_FILE_NAME']).toBeUndefined();
+      expect(settings.merged.context.fileName).toBe('$UNTRUSTED_FILE_NAME');
+    });
+
+    it('should normalize legacy theme names when an initially untrusted workspace is later trusted', () => {
+      vi.spyOn(trustedFolders, 'isWorkspaceTrusted').mockReturnValue({
+        isTrusted: false,
+        source: 'file',
+      });
+      setupEnvFileScenario({
+        envFileContent: '',
+        workspaceSettingsContent: {
+          ui: { theme: 'VS2015' },
+        },
+      });
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+      expect(settings.workspace.settings).toEqual({});
+
+      settings.setTrusted(true);
+
+      expect(settings.workspace.settings.ui?.theme).toBe('Default');
+      expect(settings.merged.ui.theme).toBe('Default');
+    });
+  });
+
   describe('migrateDeprecatedSettings', () => {
     let mockFsExistsSync: Mock;
     let mockFsReadFileSync: Mock;
@@ -1683,6 +1815,7 @@ describe('Settings Loading and Merging', () => {
     });
 
     afterEach(() => {
+      vi.unstubAllEnvs();
       vi.restoreAllMocks();
     });
 
@@ -1739,12 +1872,14 @@ describe('Settings Loading and Merging', () => {
         SettingScope.User,
         'general',
         expect.objectContaining({ defaultApprovalMode: 'plan' }),
+        expect.objectContaining({ defaultApprovalMode: 'plan' }),
       );
 
       // Verify removal
       expect(setValueSpy).toHaveBeenCalledWith(
         SettingScope.User,
         'tools',
+        expect.not.objectContaining({ approvalMode: 'plan' }),
         expect.not.objectContaining({ approvalMode: 'plan' }),
       );
     });
@@ -1785,10 +1920,12 @@ describe('Settings Loading and Merging', () => {
         SettingScope.User,
         'general',
         expect.objectContaining({ enableAutoUpdate: true }),
+        expect.objectContaining({ enableAutoUpdate: true }),
       );
       expect(setValueSpy).toHaveBeenCalledWith(
         SettingScope.User,
         'general',
+        expect.objectContaining({ enableAutoUpdateNotification: false }),
         expect.objectContaining({ enableAutoUpdateNotification: false }),
       );
 
@@ -1796,6 +1933,9 @@ describe('Settings Loading and Merging', () => {
       expect(setValueSpy).toHaveBeenCalledWith(
         SettingScope.User,
         'context',
+        expect.objectContaining({
+          fileFiltering: expect.objectContaining({ enableFuzzySearch: true }),
+        }),
         expect.objectContaining({
           fileFiltering: expect.objectContaining({ enableFuzzySearch: true }),
         }),
@@ -1810,12 +1950,20 @@ describe('Settings Loading and Merging', () => {
             enableLoadingPhrases: false,
           }),
         }),
+        expect.objectContaining({
+          accessibility: expect.objectContaining({
+            enableLoadingPhrases: false,
+          }),
+        }),
       );
 
       // Check that enableLoadingPhrases: false was further migrated to loadingPhrases: 'off'
       expect(setValueSpy).toHaveBeenCalledWith(
         SettingScope.User,
         'ui',
+        expect.objectContaining({
+          loadingPhrases: 'off',
+        }),
         expect.objectContaining({
           loadingPhrases: 'off',
         }),
@@ -1839,6 +1987,9 @@ describe('Settings Loading and Merging', () => {
       expect(setValueSpy).toHaveBeenCalledWith(
         SettingScope.User,
         'ui',
+        expect.objectContaining({
+          loadingPhrases: 'off',
+        }),
         expect.objectContaining({
           loadingPhrases: 'off',
         }),
@@ -1913,14 +2064,28 @@ describe('Settings Loading and Merging', () => {
       migrateDeprecatedSettings(loadedSettings);
 
       // Should remove disableAutoUpdate and trust enableAutoUpdate: true
-      expect(setValueSpy).toHaveBeenCalledWith(SettingScope.User, 'general', {
-        enableAutoUpdate: true,
-      });
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'general',
+        {
+          enableAutoUpdate: true,
+        },
+        {
+          enableAutoUpdate: true,
+        },
+      );
 
       // Should remove disableFuzzySearch and trust enableFuzzySearch: false
-      expect(setValueSpy).toHaveBeenCalledWith(SettingScope.User, 'context', {
-        fileFiltering: { enableFuzzySearch: false },
-      });
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'context',
+        {
+          fileFiltering: { enableFuzzySearch: false },
+        },
+        {
+          fileFiltering: { enableFuzzySearch: false },
+        },
+      );
     });
 
     it('should preserve deprecated settings when removeDeprecated is explicitly false', () => {
@@ -2119,6 +2284,134 @@ describe('Settings Loading and Merging', () => {
         },
         cli_help: {
           enabled: false,
+        },
+      });
+    });
+
+    it('should preserve ${VAR} placeholders in ui and ui.accessibility during migration while keeping runtime settings expanded', () => {
+      vi.stubEnv('TEST_THEME_NAME', 'GitHub');
+      vi.stubEnv('TEST_AUTO_THEME', 'true');
+      vi.stubEnv('TEST_SCREEN_READER', 'true');
+
+      const userSettingsContent = {
+        ui: {
+          theme: '${TEST_THEME_NAME:-Default}',
+          autoThemeSwitching: '${TEST_AUTO_THEME:-false}',
+          accessibility: {
+            disableLoadingPhrases: true,
+            screenReader: '${TEST_SCREEN_READER:-false}',
+          },
+        },
+      };
+
+      mockFsExistsSync.mockImplementation(
+        (p: fs.PathLike) =>
+          normalizePath(p) === normalizePath(USER_SETTINGS_PATH),
+      );
+      (fs.readFileSync as Mock).mockImplementation(
+        (p: fs.PathOrFileDescriptor) => {
+          if (normalizePath(p) === normalizePath(USER_SETTINGS_PATH))
+            return JSON.stringify(userSettingsContent);
+          return '{}';
+        },
+      );
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      expect(settings.errors).toEqual([]);
+
+      // Runtime settings must remain expanded and coerced
+      expect(settings.merged.ui.theme).toBe('GitHub');
+      expect(settings.merged.ui.autoThemeSwitching).toBe(true);
+      expect(settings.merged.ui.accessibility.screenReader).toBe(true);
+      expect(settings.merged.ui.accessibility.enableLoadingPhrases).toBe(false);
+      expect(settings.merged.ui.loadingPhrases).toBe('off');
+      expect(settings.user.settings.ui?.accessibility).not.toHaveProperty(
+        'disableLoadingPhrases',
+      );
+
+      // Persisted originalSettings and file writes must preserve raw ${VAR} placeholders
+      const expectedOriginalUi = {
+        theme: '${TEST_THEME_NAME:-Default}',
+        autoThemeSwitching: '${TEST_AUTO_THEME:-false}',
+        loadingPhrases: 'off',
+        accessibility: {
+          enableLoadingPhrases: false,
+          screenReader: '${TEST_SCREEN_READER:-false}',
+        },
+      };
+      expect(settings.user.originalSettings.ui).toEqual(expectedOriginalUi);
+
+      const mockUpdate = vi.mocked(updateSettingsFilePreservingFormat);
+      const userWriteCalls = mockUpdate.mock.calls.filter(
+        ([filePath]) =>
+          normalizePath(filePath) === normalizePath(USER_SETTINGS_PATH),
+      );
+      expect(userWriteCalls.length).toBeGreaterThan(0);
+      expect(userWriteCalls[userWriteCalls.length - 1]?.[1]).toEqual({
+        ui: expectedOriginalUi,
+      });
+    });
+
+    it('should preserve ${VAR} placeholders in general and context.fileFiltering migrations, including when both deprecated and new keys exist', () => {
+      vi.stubEnv('TEST_VIM_MODE', 'true');
+      vi.stubEnv('TEST_PREFERRED_EDITOR', 'vim');
+      vi.stubEnv('TEST_CONTEXT_FILE', 'AGENTS.md');
+      vi.stubEnv('TEST_RESPECT_GITIGNORE', 'false');
+
+      const userSettingsContent = {
+        general: {
+          vimMode: '${TEST_VIM_MODE:-false}',
+          preferredEditor: '${TEST_PREFERRED_EDITOR:-vscode}',
+        },
+        context: {
+          fileName: '${TEST_CONTEXT_FILE:-GEMINI.md}',
+          fileFiltering: {
+            disableFuzzySearch: true,
+            respectGitIgnore: '${TEST_RESPECT_GITIGNORE:-true}',
+          },
+        },
+      };
+
+      mockFsExistsSync.mockImplementation(
+        (p: fs.PathLike) =>
+          normalizePath(p) === normalizePath(USER_SETTINGS_PATH),
+      );
+      (fs.readFileSync as Mock).mockImplementation(
+        (p: fs.PathOrFileDescriptor) => {
+          if (normalizePath(p) === normalizePath(USER_SETTINGS_PATH))
+            return JSON.stringify(userSettingsContent);
+          return '{}';
+        },
+      );
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      expect(settings.errors).toEqual([]);
+
+      // Runtime settings must remain expanded and coerced
+      expect(settings.merged.general.vimMode).toBe(true);
+      expect(settings.merged.general.preferredEditor).toBe('vim');
+      expect(settings.merged.context.fileName).toBe('AGENTS.md');
+      expect(settings.merged.context.fileFiltering.enableFuzzySearch).toBe(
+        false,
+      );
+      expect(settings.merged.context.fileFiltering.respectGitIgnore).toBe(
+        false,
+      );
+
+      // Persisted originalSettings must retain raw ${VAR} placeholders
+      expect(settings.user.originalSettings).toEqual({
+        general: {
+          vimMode: '${TEST_VIM_MODE:-false}',
+          preferredEditor: '${TEST_PREFERRED_EDITOR:-vscode}',
+        },
+        context: {
+          fileName: '${TEST_CONTEXT_FILE:-GEMINI.md}',
+          fileFiltering: {
+            enableFuzzySearch: false,
+            respectGitIgnore: '${TEST_RESPECT_GITIGNORE:-true}',
+          },
         },
       });
     });
@@ -2684,6 +2977,44 @@ describe('LoadedSettings Isolation and Serializability', () => {
 
       // originalSettings should NOT be affected
       expect(originalValue.a.b).toBe(1);
+    });
+
+    it('should support distinct runtime value and persisted originalValue while isolating references', () => {
+      const runtimeUi = {
+        autoThemeSwitching: true,
+        loadingPhrases: 'off',
+      };
+      const originalUi = {
+        autoThemeSwitching: '${AUTO_THEME:-false}',
+        loadingPhrases: 'off',
+      };
+
+      loadedSettings.setValue(SettingScope.User, 'ui', runtimeUi, originalUi);
+
+      const userSettings = loadedSettings.forScope(SettingScope.User);
+      expect(userSettings.settings.ui).toEqual(runtimeUi);
+      expect(userSettings.originalSettings.ui).toEqual(originalUi);
+      expect(userSettings.settings.ui).not.toBe(runtimeUi);
+      expect(userSettings.originalSettings.ui).not.toBe(originalUi);
+    });
+  });
+
+  describe('setValue Serializability', () => {
+    it('should preserve Map/Set types (via structuredClone)', () => {
+      const mapValue = { myMap: new Map([['key', 'value']]) };
+      loadedSettings.setValue(SettingScope.User, 'test', mapValue);
+
+      const userSettings = loadedSettings.forScope(SettingScope.User);
+      const settingsValue = (userSettings.settings as Record<string, unknown>)[
+        'test'
+      ] as { myMap: Map<string, string> };
+
+      // Map is preserved by structuredClone
+      expect(settingsValue.myMap).toBeInstanceOf(Map);
+      expect(settingsValue.myMap.get('key')).toBe('value');
+
+      // But it should be a different reference
+      expect(settingsValue.myMap).not.toBe(mapValue.myMap);
     });
 
     it('should handle circular references (structuredClone supports them, but deepMerge may not)', () => {

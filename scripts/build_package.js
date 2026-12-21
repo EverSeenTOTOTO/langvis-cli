@@ -28,6 +28,9 @@ if (!process.cwd().includes('packages')) {
 
 const packageName = basename(process.cwd());
 
+// tsc --build 是增量的，已删源文件的旧产物会留在 dist 里继续满足 import：先清空再构建。
+rmSync(join(process.cwd(), 'dist'), { recursive: true, force: true });
+
 // build typescript files
 execSync('tsc --build', { stdio: 'inherit' });
 

@@ -18,6 +18,15 @@ const syncCleanupFunctions: Array<() => void> = [];
 let configForDispose: Config | null = null;
 let isShuttingDown = false;
 
+export enum CleanupState {
+  IDLE = 'IDLE',
+  RUNNING = 'RUNNING',
+  COMPLETED = 'COMPLETED',
+}
+
+let cleanupState = CleanupState.IDLE;
+let cleanupPromise: Promise<void> | null = null;
+
 export function registerCleanup(fn: (() => void) | (() => Promise<void>)) {
   cleanupFunctions.push(fn);
 }
@@ -49,6 +58,8 @@ export function resetCleanupForTesting() {
   syncCleanupFunctions.length = 0;
   configForDispose = null;
   isShuttingDown = false;
+  cleanupState = CleanupState.IDLE;
+  cleanupPromise = null;
 }
 
 export function runSyncCleanup() {
@@ -70,31 +81,52 @@ export function registerConfigForDispose(config: Config) {
   configForDispose = config;
 }
 
-export async function runExitCleanup() {
-  // drain stdin to prevent printing garbage on exit
-  // https://github.com/google-gemini/gemini-cli/issues/16801
-  await drainStdin();
-
-  runSyncCleanup();
-  for (const fn of cleanupFunctions) {
-    try {
-      await fn();
-    } catch {
-      // Ignore errors during cleanup.
-    }
+export async function runExitCleanup(): Promise<void> {
+  if (cleanupState === CleanupState.COMPLETED) {
+    return;
   }
-  cleanupFunctions.length = 0; // Clear the array
-
-  // Close persistent browser sessions before disposing config（同步 no-op）
-  resetBrowserSession();
-
-  if (configForDispose) {
-    try {
-      await configForDispose.dispose();
-    } catch {
-      // Ignore errors during disposal
-    }
+  if (cleanupState === CleanupState.RUNNING && cleanupPromise) {
+    await cleanupPromise;
+    return;
   }
+  cleanupState = CleanupState.RUNNING;
+  cleanupPromise = (async () => {
+    try {
+      // drain stdin to prevent printing garbage on exit
+      // https://github.com/google-gemini/gemini-cli/issues/16801
+      try {
+        await drainStdin();
+      } catch {
+        // Ignore errors during stdin draining to ensure cleanup continues.
+      }
+
+      runSyncCleanup();
+      for (const fn of cleanupFunctions) {
+        try {
+          await fn();
+        } catch {
+          // Ignore errors during cleanup.
+        }
+      }
+      cleanupFunctions.length = 0; // Clear the array
+
+      // Close persistent browser sessions before disposing config（同步 no-op）
+      resetBrowserSession();
+
+      if (configForDispose) {
+        try {
+          await configForDispose.dispose();
+        } catch {
+          // Ignore errors during disposal
+        }
+      }
+    } finally {
+      cleanupState = CleanupState.COMPLETED;
+      cleanupPromise = null;
+    }
+  })();
+
+  await cleanupPromise;
 }
 
 async function drainStdin() {
@@ -116,14 +148,23 @@ async function drainStdin() {
  *
  * @see https://github.com/google-gemini/gemini-cli/issues/15874
  */
-async function gracefulShutdown(_reason: string) {
+async function gracefulShutdown(reason: string) {
   if (isShuttingDown) {
     return;
   }
   isShuttingDown = true;
 
   await runExitCleanup();
-  process.exit(ExitCodes.SUCCESS);
+  // 信号退出保留惯例退出码，宿主（PTY/脚本）据此区分正常结束与被杀
+  const exitCode =
+    reason === 'SIGINT'
+      ? 130
+      : reason === 'SIGTERM'
+        ? 143
+        : reason === 'SIGHUP'
+          ? 129
+          : ExitCodes.SUCCESS;
+  process.exit(exitCode);
 }
 
 export function setupSignalHandlers() {

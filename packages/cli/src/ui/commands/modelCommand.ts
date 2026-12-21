@@ -20,7 +20,10 @@ const setModelCommand: SlashCommand = {
   autoExecute: false,
   action: async (context: CommandContext, args: string) => {
     const parts = args.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) {
+    const persist = parts.includes('--persist');
+    const nonFlagParts = parts.filter((part) => part !== '--persist');
+
+    if (nonFlagParts.length === 0) {
       context.ui.addItem({
         type: MessageType.ERROR,
         text: 'Usage: /model set <model-name> [--persist]',
@@ -28,8 +31,7 @@ const setModelCommand: SlashCommand = {
       return;
     }
 
-    const modelName = parts[0];
-    const persist = parts.includes('--persist');
+    const modelName = nonFlagParts[0];
 
     if (context.services.agentContext?.config) {
       const config = context.services.agentContext.config;
@@ -69,6 +71,10 @@ export const modelCommand: SlashCommand = {
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
   subCommands: [manageModelCommand, setModelCommand],
-  action: async (context: CommandContext, args: string) =>
-    manageModelCommand.action!(context, args),
+  action: async (context: CommandContext, args: string) => {
+    if (args.trim().length > 0) {
+      return setModelCommand.action?.(context, args);
+    }
+    return manageModelCommand.action?.(context, args);
+  },
 };

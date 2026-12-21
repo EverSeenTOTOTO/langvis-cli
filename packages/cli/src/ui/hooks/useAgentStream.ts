@@ -96,7 +96,9 @@ export const useAgentStream = ({
   const [initError] = useState<string | null>(null);
   const [pendingElicitation, setPendingElicitation] =
     useState<PendingElicitation | null>(null);
-  const [retryStatus] = useState<RetryAttemptPayload | null>(null);
+  const [retryStatus, setRetryStatus] = useState<RetryAttemptPayload | null>(
+    null,
+  );
   const [streamingState, setStreamingState] = useState<StreamingState>(
     StreamingState.Idle,
   );
@@ -478,17 +480,31 @@ export const useAgentStream = ({
               Date.now(),
             );
           }
+          if (event.kind !== 'upstream_retry') {
+            setRetryStatus(null);
+          }
           // 上游瞬时失败的透明重试：非终态，退避后重发——停顿可见，不至于像卡死
           if (
             event.kind === 'upstream_retry' &&
-            typeof event.data?.['attempt'] === 'number'
+            typeof event.data?.['attempt'] === 'number' &&
+            typeof event.data?.['max'] === 'number'
           ) {
             flushPendingText();
-            const { attempt, max, code } = event.data;
+            const attempt = event.data['attempt'];
+            const max = event.data['max'];
+            const code = String(event.data['code']);
+            // 状态行的重试指示器（上游 #28340）读 retryStatus；下一帧到达即清除。
+            setRetryStatus({
+              attempt,
+              maxAttempts: max,
+              delayMs: 0,
+              model: config?.getModel() ?? '',
+              error: code,
+            });
             addItem(
               {
                 type: MessageType.INFO,
-                text: `⚠ upstream ${String(code)} — retrying ${attempt}/${String(max)}…`,
+                text: `⚠ upstream ${code} — retrying ${String(attempt)}/${String(max)}…`,
               },
               Date.now(),
             );
@@ -594,6 +610,8 @@ export const useAgentStream = ({
       setTrackedTools,
       setStreamingState,
       setThought,
+      setRetryStatus,
+      config,
       resetInFlight,
       clearItems,
       refreshStatic,

@@ -22,42 +22,55 @@ export const DefaultAppLayout: React.FC = () => {
   const isAlternateBuffer = useAlternateBuffer();
 
   const { terminalHeight } = uiState;
+  // 内联模式下，动态 UI 一旦和终端一样高，Ink 就会整屏重绘（擦掉回滚区、把之前的
+  // <Static> 输出重打一遍）。这里让它至少矮一行；内容一时超高时裁掉顶部，保证输入可见。
+  // 外层包裹常驻，切换上限不会重挂 <Static>。
+  const capInlineHeight = !isAlternateBuffer && uiState.constrainHeight;
   // If in alternate buffer mode, need to leave room to draw the scrollbar on
   // the right side of the terminal.
   return (
     <Box
       flexDirection="column"
-      width={uiState.terminalWidth}
-      height={isAlternateBuffer ? terminalHeight : undefined}
-      paddingBottom={isAlternateBuffer ? 1 : undefined}
       flexShrink={0}
       flexGrow={0}
-      ref={uiState.rootUiRef}
+      maxHeight={capInlineHeight ? Math.max(1, terminalHeight - 1) : undefined}
+      overflowY={capInlineHeight ? 'hidden' : undefined}
+      justifyContent={capInlineHeight ? 'flex-end' : undefined}
     >
-      <MainContent />
       <Box
         flexDirection="column"
-        ref={uiState.mainControlsRef}
+        width={uiState.terminalWidth}
+        height={isAlternateBuffer ? terminalHeight : undefined}
+        paddingBottom={isAlternateBuffer ? 1 : undefined}
         flexShrink={0}
         flexGrow={0}
-        width={uiState.terminalWidth}
-        height={copyModeEnabled ? uiState.stableControlsHeight : undefined}
+        ref={uiState.rootUiRef}
       >
-        <Notifications />
-        <CopyModeWarning />
+        <MainContent />
+        <Box
+          flexDirection="column"
+          ref={uiState.mainControlsRef}
+          flexShrink={0}
+          flexGrow={0}
+          width={uiState.terminalWidth}
+          height={copyModeEnabled ? uiState.stableControlsHeight : undefined}
+        >
+          <Notifications />
+          <CopyModeWarning />
 
-        {uiState.customDialog ? (
-          uiState.customDialog
-        ) : uiState.dialogsVisible ? (
-          <DialogManager
-            terminalWidth={uiState.terminalWidth}
-            addItem={uiState.historyManager.addItem}
-          />
-        ) : (
-          <Composer isFocused={true} />
-        )}
+          {uiState.customDialog ? (
+            uiState.customDialog
+          ) : uiState.dialogsVisible ? (
+            <DialogManager
+              terminalWidth={uiState.terminalWidth}
+              addItem={uiState.historyManager.addItem}
+            />
+          ) : (
+            <Composer isFocused={true} />
+          )}
 
-        <ExitWarning />
+          <ExitWarning />
+        </Box>
       </Box>
     </Box>
   );
