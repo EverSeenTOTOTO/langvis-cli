@@ -627,7 +627,9 @@ export class Config {
     const current = (
       conversation?.config as { model?: { modelId?: string } } | undefined
     )?.model?.modelId;
-    if (!conversation || current === newModel) {
+    // 'auto' 是上游的「自动选模型」哨兵，服务端没有同名 provider：落库会让下一轮直接
+    // 失败（Provider not found: auto）。只留在本地显示，会话配置空着走服务端默认模型。
+    if (!conversation || current === newModel || newModel === 'auto') {
       this.applyModelLocal(newModel);
       return;
     }

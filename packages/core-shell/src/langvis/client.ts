@@ -161,10 +161,21 @@ export class LangvisClient {
   // ── auth ──
 
   async signIn(email: string, password: string): Promise<void> {
-    await this.request('/api/auth/sign-in/email', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
+    try {
+      await this.request('/api/auth/sign-in/email', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+    } catch (e) {
+      // sign-in 的 401 是「邮箱或密码不对」，不是「未登录」：request() 统一映射成
+      // LangvisNotLoggedInError 会让人去修 cookie，实际该查 LANGVIS_EMAIL / LANGVIS_PASSWORD。
+      if (e instanceof LangvisNotLoggedInError) {
+        throw new Error(
+          'langvis: sign-in rejected (401) — 邮箱或密码不对，或该账号在服务端不存在',
+        );
+      }
+      throw e;
+    }
   }
 
   private sessionUserCache: string | null | undefined;
