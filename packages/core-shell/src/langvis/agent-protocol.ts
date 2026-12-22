@@ -1017,11 +1017,11 @@ function strOf(v: unknown): string | undefined {
   return typeof v === 'string' ? v : undefined;
 }
 
+// 标题行已经打了工具名（ToolInfo 的粗体 name）：描述只放入参，否则显示成「bash bash ls -la」
 function describeArgs(name: string, args: Record<string, unknown>): string {
   const keys = Object.keys(args);
-  if (keys.length === 0) return name;
-  const first = args[keys[0]];
+  const first = keys.length > 0 ? args[keys[0]] : undefined;
   const preview =
     typeof first === 'string' ? first : (JSON.stringify(first) ?? '');
-  return `${name} ${preview}`.slice(0, 120);
+  return preview.slice(0, 120) || name;
 }

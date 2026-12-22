@@ -216,6 +216,11 @@ describe('LangvisSession —— 帧翻译与续传', () => {
       ]),
     );
     await flush();
+    // 标题已带工具名，描述只放入参——不然显示成「bash bash ls」
+    expect(events.find((e) => e.type === 'tool_request')).toMatchObject({
+      name: 'bash',
+      _meta: { legacyState: { description: 'ls' } },
+    });
     const response = events.find((e) => e.type === 'tool_response');
     expect(response).toMatchObject({
       type: 'tool_response',
